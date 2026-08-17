@@ -1,0 +1,2041 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Scorpion Core AI — الفرز الطبي الذكي</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#080B10">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Scorpion Core">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;900&family=Cairo:wght@300;400;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --void:#080B10;
+    --panel:#0E141F;
+    --panel-2:#121A28;
+    --line:#1D2838;
+    --teal:#4DE8D4;
+    --teal-dim:#1F5A54;
+    --amber:#F5A623;
+    --red:#FF5C5C;
+    --text:#E9EFF5;
+    --muted:#7C8AA0;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{background:var(--void); color:var(--text); font-family:'Cairo', sans-serif; min-height:100vh;}
+  body{
+    background-image:
+      radial-gradient(ellipse 60% 40% at 50% -10%, rgba(77,232,212,0.08), transparent),
+      radial-gradient(ellipse 40% 30% at 90% 100%, rgba(245,166,35,0.05), transparent);
+    overflow-x:hidden;
+  }
+  ::selection{background:var(--teal); color:#04110F;}
+  .mono{font-family:'IBM Plex Mono', monospace;}
+  .display{font-family:'Tajawal', sans-serif;}
+
+  /* ===== Splash / boot sequence ===== */
+  .splash{
+    position:fixed; inset:0; background:var(--void); z-index:999;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px;
+    cursor:pointer; transition:opacity 0.6s ease, visibility 0.6s;
+  }
+  .splash.hidden{opacity:0; visibility:hidden; pointer-events:none;}
+  .splash-name{font-family:'Tajawal'; font-weight:900; font-size:28px; letter-spacing:1px; opacity:0; animation:fadein 0.6s ease 0.3s forwards;}
+  .splash-name span{color:var(--teal);}
+  .splash-credit{font-family:'IBM Plex Mono'; font-size:12px; color:var(--teal); letter-spacing:3px; opacity:0; animation:fadein 0.6s ease 0.7s forwards; margin-bottom:14px;}
+  @keyframes fadein{to{opacity:1;}}
+  .splash-status{font-family:'IBM Plex Mono'; font-size:11.5px; color:var(--muted); letter-spacing:2px; min-height:16px;}
+  .splash-bar{width:220px; height:2px; background:var(--line); border-radius:2px; overflow:hidden;}
+  .splash-bar i{display:block; height:100%; width:0%; background:var(--teal); box-shadow:0 0 10px var(--teal); transition:width 0.3s linear;}
+  .splash-skip{position:absolute; bottom:34px; font-family:'IBM Plex Mono'; font-size:10.5px; color:#3A4A60; letter-spacing:1.5px;}
+
+  /* ===== Accessibility: senior mode + help button ===== */
+  .accessibility-bar{background:#0B1420; border-bottom:1px solid var(--line); padding:10px 16px; text-align:center;}
+  .senior-toggle{
+    background:var(--panel); border:1px solid var(--teal-dim); color:var(--teal); border-radius:24px;
+    padding:12px 20px; font-family:'Tajawal'; font-weight:700; font-size:14px; cursor:pointer; width:100%; max-width:520px;
+  }
+  .senior-toggle.active{background:var(--teal); color:#04110F; border-color:var(--teal);}
+
+  .help-fab{
+    position:fixed; left:16px; bottom:20px; z-index:500;
+    background:var(--red); color:#fff; border:none; border-radius:30px;
+    padding:14px 18px; font-family:'Tajawal'; font-weight:700; font-size:14px; cursor:pointer;
+    display:flex; align-items:center; gap:8px; box-shadow:0 8px 24px rgba(255,92,92,0.35);
+  }
+  .help-fab span{white-space:nowrap;}
+  .help-fab:disabled{opacity:0.75; cursor:not-allowed;}
+
+  .ai-assistant{
+    display:none; position:fixed; top:70px; right:14px; left:14px; z-index:600;
+    max-width:520px; margin:0 auto; align-items:flex-start; gap:10px;
+    background:var(--panel); border:1px solid var(--teal-dim); border-radius:16px; padding:14px 16px;
+    box-shadow:0 14px 34px -10px rgba(0,0,0,0.6); animation:reveal 0.35s ease;
+  }
+  .ai-assistant.active{display:flex;}
+  .ai-avatar{
+    flex-shrink:0; width:42px; height:42px; border-radius:50%; background:var(--teal-dim);
+    display:flex; align-items:center; justify-content:center; font-size:20px;
+  }
+  .ai-bubble{flex:1; text-align:right;}
+  .ai-bubble-label{font-size:10px; color:var(--teal); letter-spacing:1.5px; margin-bottom:4px;}
+  .ai-bubble-text{font-size:14px; color:var(--text); line-height:1.8;}
+
+  .nurse-call-btn{
+    display:block; width:100%; max-width:220px; margin:14px auto 0; background:transparent;
+    border:1px solid var(--amber); color:var(--amber); border-radius:12px; padding:12px; cursor:pointer;
+    font-family:'Tajawal'; font-weight:700; font-size:13.5px;
+  }
+  .nurse-call-btn:hover{background:rgba(245,166,35,0.08);}
+  .nurse-call-btn:disabled{opacity:0.6; cursor:not-allowed;}
+
+  /* Senior-friendly mode: bigger text, bigger tap targets, everywhere */
+  body.senior-mode h1.display{font-size:clamp(30px,7vw,44px) !important;}
+  body.senior-mode .lede{font-size:17px !important; line-height:2 !important;}
+  body.senior-mode label{font-size:14px !important;}
+  body.senior-mode .name-field input,
+  body.senior-mode .input-wrap input,
+  body.senior-mode textarea,
+  body.senior-mode select{font-size:19px !important; padding:17px 18px !important;}
+  body.senior-mode button{font-size:16px !important; padding:16px 24px !important; min-height:50px;}
+  body.senior-mode .chip{font-size:14.5px !important; padding:11px 18px !important;}
+  body.senior-mode .mic-btn{width:112px !important; height:112px !important;}
+  body.senior-mode .mic-btn svg{width:42px !important; height:42px !important;}
+  body.senior-mode .voice-status{font-size:14px !important;}
+  body.senior-mode .station-tag, body.senior-mode .station-note,
+  body.senior-mode .station-found, body.senior-mode .patient-tag{font-size:15px !important; line-height:1.9 !important;}
+  body.senior-mode .dept-name{font-size:26px !important;}
+  body.senior-mode .ticket-num{font-size:34px !important;}
+  body.senior-mode .info-row, body.senior-mode .row{font-size:15px !important;}
+  body.senior-mode .id-photo-btn, body.senior-mode .senior-toggle{font-size:16px !important; padding:16px 22px !important;}
+
+  /* ===== Top bar ===== */
+  header{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:16px 32px; border-bottom:1px solid var(--line);
+    position:sticky; top:0; background:rgba(8,11,16,0.85); backdrop-filter:blur(10px); z-index:50;
+  }
+  .brand-name{font-family:'Tajawal'; font-weight:900; font-size:19px; letter-spacing:0.3px;}
+  .brand-name span{color:var(--teal);}
+  .brand-sub{font-size:10.5px; color:var(--teal); font-family:'IBM Plex Mono'; letter-spacing:2px; margin-top:3px;}
+  .status-pill{
+    display:flex; align-items:center; gap:8px; font-family:'IBM Plex Mono'; font-size:11px;
+    color:var(--muted); border:1px solid var(--line); padding:6px 12px; border-radius:20px;
+  }
+  .dot{width:6px; height:6px; border-radius:50%; background:var(--teal); box-shadow:0 0 8px var(--teal); animation:pulse 2s infinite;}
+  @keyframes pulse{0%,100%{opacity:1;} 50%{opacity:0.3;}}
+
+  /* ===== Hero / Kiosk ===== */
+  .kiosk{max-width:760px; margin:0 auto; padding:48px 24px 8px; text-align:center;}
+  .eyebrow{font-family:'IBM Plex Mono'; font-size:11px; letter-spacing:3px; color:var(--teal); text-transform:uppercase; margin-bottom:18px; opacity:0.85;}
+  h1.display{font-size:clamp(26px, 5vw, 40px); font-weight:900; line-height:1.25; margin-bottom:14px;}
+  .lede{color:var(--muted); font-size:14.5px; max-width:520px; margin:0 auto 30px; line-height:1.9;}
+
+  .name-field{display:flex; flex-direction:column; align-items:center; gap:6px; margin-bottom:30px;}
+  .name-field label{font-family:'IBM Plex Mono'; font-size:10.5px; color:var(--muted); letter-spacing:2px;}
+  .name-field input{
+    background:transparent; border:none; border-bottom:1px solid var(--line); outline:none;
+    color:var(--text); font-family:'Tajawal'; font-weight:700; font-size:17px; text-align:center;
+    padding:6px 4px; width:260px; transition:border-color 0.2s;
+  }
+  .name-field input:focus{border-color:var(--teal);}
+  .name-field input::placeholder{color:#3A4A60; font-weight:400;}
+
+  .id-photo-field{display:flex; flex-direction:column; align-items:center; gap:8px; margin-bottom:22px;}
+  .id-photo-field label{font-family:'IBM Plex Mono'; font-size:10.5px; color:var(--muted); letter-spacing:2px;}
+  .id-photo-btn{background:var(--panel); border:1px solid var(--teal-dim); color:var(--teal); border-radius:12px; padding:11px 22px; font-family:'Tajawal'; font-weight:700; font-size:13.5px; cursor:pointer;}
+  .id-photo-btn:hover{background:rgba(77,232,212,0.08);}
+  .id-photo-preview{display:flex; align-items:center; gap:10px; background:var(--panel); border:1px solid var(--teal-dim); border-radius:12px; padding:8px 14px;}
+  .id-photo-preview img{width:44px; height:44px; object-fit:cover; border-radius:8px;}
+  .id-photo-check{color:var(--teal); font-family:'IBM Plex Mono'; font-size:11.5px;}
+  .identity-msg{min-height:16px; font-size:11.5px; color:var(--red); margin-top:10px;}
+  .identity-msg.ok{color:var(--teal);}
+  #verifyIdentityBtn:disabled{opacity:0.6; cursor:not-allowed;}
+
+  /* ===== Voice stage (primary interaction) ===== */
+  .voice-stage{display:flex; flex-direction:column; align-items:center; gap:16px; margin-bottom:34px;}
+  .mic-ring{position:relative; width:132px; height:132px; display:flex; align-items:center; justify-content:center;}
+  .mic-ring .ring{position:absolute; inset:0; border-radius:50%; border:1px solid var(--teal-dim); opacity:0;}
+  .mic-btn.listening ~ .ring-set .ring{animation:sonar 1.8s ease-out infinite;}
+  .ring-set .ring:nth-child(2){animation-delay:0.5s;}
+  .ring-set .ring:nth-child(3){animation-delay:1s;}
+  @keyframes sonar{0%{transform:scale(0.6); opacity:0.7;} 100%{transform:scale(1.6); opacity:0;}}
+  .mic-btn{
+    position:relative; z-index:2; width:88px; height:88px; border-radius:50%;
+    background:radial-gradient(circle at 35% 30%, #12463F, #08161A);
+    border:1px solid var(--teal-dim); cursor:pointer; display:flex; align-items:center; justify-content:center;
+    transition:transform 0.2s, box-shadow 0.3s; box-shadow:0 0 0 rgba(77,232,212,0);
+  }
+  .mic-btn:hover{transform:scale(1.04);}
+  .mic-btn:disabled{opacity:0.4; cursor:not-allowed;}
+  .mic-btn.listening{background:radial-gradient(circle at 35% 30%, #1C5C52, #08161A); box-shadow:0 0 40px rgba(77,232,212,0.35);}
+  .mic-btn svg{width:30px; height:30px;}
+
+  .waveform{display:flex; align-items:center; justify-content:center; gap:3px; height:38px; opacity:0; transition:opacity 0.2s;}
+  .waveform.active{opacity:1;}
+  .waveform span{display:block; width:3px; height:6px; background:var(--teal); border-radius:2px; transition:height 0.1s ease;}
+
+  .voice-status{font-family:'IBM Plex Mono'; font-size:12px; color:var(--muted); letter-spacing:0.5px; min-height:16px;}
+  .voice-transcript{font-family:'Cairo'; font-size:15px; color:var(--text); min-height:22px; max-width:480px;}
+  .text-fallback-link{background:none; border:none; color:var(--muted); font-family:'Cairo'; font-size:12.5px; text-decoration:underline; cursor:pointer; margin-top:2px;}
+  .text-fallback-link:hover{color:var(--teal);}
+
+  .input-wrap{
+    background:var(--panel); border:1px solid var(--line); border-radius:18px; padding:8px;
+    display:flex; gap:8px; align-items:center; box-shadow:0 20px 50px -20px rgba(0,0,0,0.6);
+    transition:border-color 0.3s; margin-top:6px;
+  }
+  .input-wrap:focus-within{border-color:var(--teal-dim);}
+  .input-wrap input{flex:1; background:transparent; border:none; outline:none; color:var(--text); font-family:'Cairo'; font-size:15.5px; padding:14px 16px;}
+  .input-wrap input::placeholder{color:var(--muted);}
+  .send-btn{background:var(--teal); color:#04110F; border:none; border-radius:12px; padding:14px 22px; font-family:'Tajawal'; font-weight:700; font-size:14.5px; cursor:pointer; white-space:nowrap; transition:transform 0.15s, box-shadow 0.15s;}
+  .send-btn:hover{transform:translateY(-1px); box-shadow:0 8px 20px -6px rgba(77,232,212,0.5);}
+  .send-btn:disabled{opacity:0.4; cursor:not-allowed; transform:none; box-shadow:none;}
+
+  .quick-chips{display:flex; gap:8px; flex-wrap:wrap; justify-content:center; margin-top:18px;}
+  .demo-btn{display:block; margin:22px auto 0; background:transparent; border:1px dashed var(--teal-dim); color:var(--teal); font-family:'Tajawal'; font-weight:700; font-size:13px; padding:10px 22px; border-radius:20px; cursor:pointer; transition:all 0.2s;}
+  .demo-btn:hover{background:rgba(77,232,212,0.08);}
+  .demo-btn:disabled{opacity:0.4; cursor:not-allowed;}
+  .chip{font-size:12.5px; color:var(--muted); border:1px solid var(--line); background:var(--panel); padding:7px 14px; border-radius:20px; cursor:pointer; transition:all 0.2s; font-family:'Cairo';}
+  .chip:hover{color:var(--teal); border-color:var(--teal-dim);}
+
+  /* ===== Scan sequence ===== */
+  .scan-zone{max-width:760px; margin:0 auto; padding:0 24px; min-height:4px;}
+  .scan-line{display:none; height:2px; background:linear-gradient(90deg, transparent, var(--teal), transparent); margin:32px 0; position:relative; box-shadow:0 0 20px var(--teal);}
+  .scan-line.active{display:block; animation:sweep 1.4s ease-in-out;}
+  @keyframes sweep{0%{opacity:0; transform:scaleX(0);} 50%{opacity:1; transform:scaleX(1);} 100%{opacity:0; transform:scaleX(1);}}
+  .thinking{display:none; text-align:center; font-family:'IBM Plex Mono'; font-size:12px; color:var(--teal); letter-spacing:1.5px; margin:20px 0;}
+  .thinking.active{display:block;}
+  .thinking .cursor{display:inline-block; width:7px; height:13px; background:var(--teal); margin-right:2px; animation:blink 0.9s infinite;}
+  @keyframes blink{0%,49%{opacity:1;} 50%,100%{opacity:0;}}
+
+  /* ===== Result card ===== */
+  .result{display:none; max-width:760px; margin:0 auto 40px; padding:0 24px;}
+  .result.active{display:block; animation:reveal 0.5s ease;}
+  @keyframes reveal{from{opacity:0; transform:translateY(10px);} to{opacity:1; transform:translateY(0);}}
+  .result-card{background:linear-gradient(180deg, var(--panel-2), var(--panel)); border:1px solid var(--teal-dim); border-radius:20px; padding:28px; box-shadow:0 0 0 1px rgba(77,232,212,0.08), 0 30px 60px -30px rgba(77,232,212,0.15);}
+  .result-card.urgent{border-color:rgba(255,92,92,0.5); box-shadow:0 0 0 1px rgba(255,92,92,0.12), 0 30px 60px -30px rgba(255,92,92,0.25);}
+  .result-top{display:flex; justify-content:space-between; align-items:flex-start; gap:16px; margin-bottom:20px; flex-wrap:wrap;}
+  .result-label{font-family:'IBM Plex Mono'; font-size:11px; color:var(--muted); letter-spacing:2px; margin-bottom:8px;}
+  .dept-name{font-family:'Tajawal'; font-weight:900; font-size:25px; display:flex; align-items:center; gap:10px;}
+  .patient-tag{font-family:'IBM Plex Mono'; font-size:11.5px; color:var(--muted); margin-top:6px;}
+  .patient-tag b{color:var(--teal);}
+  .urgent-badge{background:rgba(255,92,92,0.15); color:var(--red); border:1px solid rgba(255,92,92,0.4); font-family:'IBM Plex Mono'; font-size:11px; padding:5px 12px; border-radius:20px; letter-spacing:1px;}
+  .ticket{text-align:left; font-family:'IBM Plex Mono';}
+  .ticket-num{font-size:28px; font-weight:600; color:var(--teal);}
+  .ticket-label{font-size:10.5px; color:var(--muted); letter-spacing:1.5px;}
+  .reasoning{background:rgba(255,255,255,0.02); border-right:2px solid var(--teal-dim); border-radius:8px; padding:14px 16px; font-size:13.5px; color:var(--muted); line-height:1.8; margin-bottom:20px;}
+  .reasoning b{color:var(--text); font-weight:600;}
+  .meta-row{display:flex; gap:24px; flex-wrap:wrap; margin-bottom:22px;}
+  .meta-item{font-size:13px;}
+  .meta-item .k{color:var(--muted); font-size:11px; font-family:'IBM Plex Mono'; letter-spacing:1px; display:block; margin-bottom:4px;}
+  .meta-item .v{font-weight:600;}
+  .cta-row{display:flex; gap:10px; flex-wrap:wrap;}
+  .go-btn{flex:1; min-width:180px; background:var(--teal); color:#04110F; border:none; border-radius:12px; padding:14px 20px; font-family:'Tajawal'; font-weight:700; font-size:14.5px; cursor:pointer;}
+  .go-btn.urgent{background:var(--red); color:#1A0505;}
+  .retry-btn{background:transparent; border:1px solid var(--line); color:var(--muted); border-radius:12px; padding:14px 20px; font-family:'Cairo'; font-size:13.5px; cursor:pointer;}
+  .retry-btn:hover{color:var(--text); border-color:var(--muted);}
+
+  /* ===== Patient journey ===== */
+  .journey{display:none; max-width:760px; margin:0 auto 60px; padding:0 24px;}
+  .journey.active{display:block; animation:reveal 0.5s ease;}
+  .journey-header{margin-bottom:22px;}
+  .journey-header .board-title{font-family:'Tajawal'; font-weight:700; font-size:15px; color:var(--muted);}
+  .journey-header .board-title span{color:var(--text);}
+  .journey-header .board-hint{font-size:11.5px; color:var(--muted); font-family:'IBM Plex Mono'; margin-top:4px;}
+
+  .steps-track{display:flex; align-items:center; margin-bottom:26px;}
+  .step-node{display:flex; flex-direction:column; align-items:center; gap:8px; flex:1; position:relative;}
+  .step-node .dot{width:34px; height:34px; border-radius:50%; background:var(--panel); border:1px solid var(--line); display:flex; align-items:center; justify-content:center; font-size:15px; box-shadow:none; animation:none; transition:all 0.3s;}
+  .step-node.done .dot{background:var(--teal-dim); border-color:var(--teal); color:var(--teal);}
+  .step-node.active .dot{background:var(--teal); border-color:var(--teal); box-shadow:0 0 16px rgba(77,232,212,0.6); animation:pulse 1.6s infinite;}
+  .step-node .lbl{font-size:10.5px; color:var(--muted); font-family:'IBM Plex Mono'; text-align:center; letter-spacing:0.3px;}
+  .step-node.active .lbl, .step-node.done .lbl{color:var(--text);}
+  .step-line{flex:1; height:1px; background:var(--line); margin-top:-24px;}
+  .step-line.done{background:var(--teal-dim);}
+
+  .station-card{background:var(--panel); border:1px solid var(--line); border-radius:18px; padding:24px; min-height:120px;}
+  .station-tag{font-family:'IBM Plex Mono'; font-size:10.5px; color:var(--teal); letter-spacing:2px; margin-bottom:12px;}
+  .station-search{font-family:'IBM Plex Mono'; font-size:13px; color:var(--muted); display:flex; align-items:center; gap:8px;}
+  .station-search .spin{width:12px; height:12px; border:2px solid var(--teal-dim); border-top-color:var(--teal); border-radius:50%; animation:spin 0.8s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .station-found{font-family:'Tajawal'; font-weight:700; font-size:16px; margin-bottom:14px; display:flex; align-items:center; gap:8px;}
+  .station-found .check{color:var(--teal);}
+  .vitals-grid{display:grid; grid-template-columns:repeat(auto-fit, minmax(110px,1fr)); gap:12px; margin-bottom:6px;}
+  .meds-box{background:var(--panel-2); border:1px solid var(--line); border-radius:12px; padding:14px 16px; margin:10px 0; text-align:right;}
+  .med-row{font-size:13px; color:var(--text); line-height:2; }
+  .med-dot{color:var(--teal); margin-left:6px;}
+  .vital-box{background:var(--panel-2); border:1px solid var(--line); border-radius:10px; padding:12px; text-align:center;}
+  .vital-box .v{font-family:'IBM Plex Mono'; font-size:17px; color:var(--teal); font-weight:600;}
+  .vital-box .k{font-size:10.5px; color:var(--muted); margin-top:4px;}
+  .station-note{font-size:13.5px; color:var(--muted); line-height:1.9; margin-top:14px;}
+  .station-note b{color:var(--text);}
+  .journey-actions{display:flex; justify-content:center; margin-top:20px;}
+  .next-btn{background:var(--teal); color:#04110F; border:none; border-radius:12px; padding:13px 30px; font-family:'Tajawal'; font-weight:700; font-size:14px; cursor:pointer;}
+  .next-btn:disabled{opacity:0.35; cursor:not-allowed;}
+  .journey-done{text-align:center; font-family:'IBM Plex Mono'; font-size:12px; color:var(--teal); letter-spacing:1.5px; margin-top:18px;}
+
+  /* ===== Branch selection ===== */
+  .branch{display:none; max-width:520px; margin:0 auto 40px; padding:0 24px;}
+  .branch.active{display:block; animation:reveal 0.5s ease;}
+  .branch-select{width:100%; background:var(--panel-2); border:1px solid var(--line); border-radius:10px; padding:12px; color:var(--text); font-family:'Cairo'; font-size:14px; margin-top:6px; outline:none;}
+  .branch-select:focus{border-color:var(--teal-dim);}
+
+  /* ===== Welcome / reassurance ===== */
+  .welcome{display:none; max-width:560px; margin:0 auto 40px; padding:0 24px;}
+  .welcome.active{display:block; animation:reveal 0.5s ease;}
+  .welcome-msg{font-size:14px; line-height:2.1; color:var(--text); margin-bottom:20px;}
+  .firstvisit-row{margin-bottom:6px; text-align:center;}
+  .discount-msg{margin-top:14px; padding:12px; background:rgba(77,232,212,0.08); border:1px solid var(--teal-dim); border-radius:10px; color:var(--teal); font-size:13px; text-align:center; line-height:1.8;}
+
+  /* ===== Identity + insurance verification ===== */
+  .verify{display:none; max-width:520px; margin:0 auto 40px; padding:0 24px;}
+  .verify.active{display:block; animation:reveal 0.5s ease;}
+
+  /* ===== Print prompt (inside instructions) ===== */
+  .print-prompt{margin:18px 0 4px; padding:16px; background:var(--panel-2); border:1px solid var(--line); border-radius:12px; text-align:center;}
+  .print-question{font-size:11.5px; color:var(--muted); margin-bottom:10px; letter-spacing:1px;}
+  .print-actions{display:flex; gap:10px; justify-content:center;}
+  .print-btn{border-radius:10px; padding:9px 24px; font-family:'Tajawal'; font-weight:700; font-size:13px; cursor:pointer; border:1px solid var(--line); background:transparent; color:var(--text);}
+  .print-btn.yes{background:var(--teal); color:#04110F; border:none;}
+  .print-btn:disabled{opacity:0.4; cursor:not-allowed;}
+  .print-status{margin-top:10px; font-family:'IBM Plex Mono'; font-size:11.5px; color:var(--teal); min-height:14px;}
+
+  /* ===== Payment (QR) ===== */
+  .payment{display:none; max-width:520px; margin:0 auto 40px; padding:0 24px;}
+  .payment.active{display:block; animation:reveal 0.5s ease;}
+  .payment-card{background:linear-gradient(180deg, var(--panel-2), var(--panel)); border:1px solid var(--teal-dim); border-radius:20px; padding:26px; text-align:center;}
+  .payment-tag{font-family:'IBM Plex Mono'; font-size:11px; color:var(--teal); letter-spacing:2px; margin-bottom:16px;}
+  .payment-summary{display:flex; flex-direction:column; gap:6px; font-size:13px; color:var(--muted); margin-bottom:18px;}
+  .payment-summary b{color:var(--text);}
+  .qr-wrap{background:#fff; border-radius:14px; padding:14px; display:inline-block; margin-bottom:14px;}
+  .qr-wrap canvas{display:block; border-radius:4px;}
+  .payment-fee{font-family:'Tajawal'; font-weight:900; font-size:22px; color:var(--teal); margin-bottom:6px;}
+  .payment-hint{font-size:11px; color:var(--muted); letter-spacing:0.5px; margin-bottom:18px; line-height:1.8;}
+  .pay-btn{width:100%; background:var(--teal); color:#04110F; border:none; border-radius:12px; padding:14px; font-family:'Tajawal'; font-weight:700; font-size:14.5px; cursor:pointer;}
+  .pay-btn:disabled{opacity:0.5; cursor:not-allowed;}
+  .payment-status{margin-top:14px; font-family:'IBM Plex Mono'; font-size:12.5px; color:var(--muted); min-height:16px; display:flex; align-items:center; justify-content:center; gap:8px;}
+  .payment-status.done{color:var(--teal);}
+  .payment-status .spin{width:12px; height:12px; border:2px solid var(--teal-dim); border-top-color:var(--teal); border-radius:50%; animation:spin 0.8s linear infinite;}
+
+  /* ===== Instructions ===== */
+  .instructions{display:none; max-width:600px; margin:0 auto 40px; padding:0 24px;}
+  .instructions.active{display:block; animation:reveal 0.5s ease;}
+  .instructions-card{background:var(--panel); border:1px solid var(--teal-dim); border-radius:20px; padding:26px;}
+  .instructions-tag{font-family:'Tajawal'; font-weight:700; font-size:15px; color:var(--teal); margin-bottom:16px;}
+  .instructions-body{font-size:14px; color:var(--text); line-height:2; margin-bottom:20px;}
+  .instructions-body b{color:var(--teal);}
+  .instructions-body .row{display:flex; justify-content:space-between; border-bottom:1px dashed var(--line); padding:8px 0; font-size:13.5px;}
+  .instructions-body .row span:first-child{color:var(--muted);}
+
+  .pay-methods{display:flex; gap:8px; justify-content:center; margin-bottom:16px;}
+  .method-tab{padding:8px 20px; border-radius:20px; border:1px solid var(--line); background:transparent; color:var(--muted); font-family:'Tajawal'; font-weight:700; font-size:12.5px; cursor:pointer; transition:all 0.2s;}
+  .method-tab.active{background:var(--teal); color:#04110F; border-color:var(--teal);}
+  .card-swipe-visual{font-size:52px; margin:10px 0 6px;}
+
+  /* ===== Post-visit: survey discount, rating, testimonials ===== */
+  .postvisit{display:none; max-width:620px; margin:0 auto 70px; padding:0 24px;}
+  .postvisit.active{display:block; animation:reveal 0.5s ease;}
+  .postvisit-msg{font-size:14px; color:var(--muted); line-height:1.9; margin-bottom:22px; text-align:center;}
+  .pv-box{background:var(--panel-2); border:1px solid var(--line); border-radius:14px; padding:18px; margin-bottom:14px; text-align:center;}
+  .pv-box .pv-title{font-family:'Tajawal'; font-weight:700; font-size:14.5px; margin-bottom:12px;}
+  .pv-box .pv-title b{color:var(--teal);}
+  .survey-btn{background:var(--teal); color:#04110F; border:none; border-radius:10px; padding:11px 24px; font-family:'Tajawal'; font-weight:700; font-size:13.5px; cursor:pointer;}
+  .survey-btn:disabled{opacity:0.5; cursor:not-allowed;}
+  .survey-q{margin-bottom:18px; text-align:center;}
+  .survey-q-label{font-family:'Tajawal'; font-weight:700; font-size:13.5px; margin-bottom:10px; color:var(--text);}
+  .star-row.small span{font-size:24px;}
+  .survey-yn{display:flex; gap:10px; justify-content:center;}
+  .yn-btn{background:var(--panel); border:1px solid var(--line); color:var(--muted); border-radius:10px; padding:10px 20px; font-family:'Cairo'; font-size:13px; cursor:pointer;}
+  .yn-btn.selected-yes{background:var(--teal); color:#04110F; border-color:var(--teal);}
+  .yn-btn.selected-no{background:var(--red); color:#1A0505; border-color:var(--red);}
+  .survey-notes{width:100%; min-height:70px; background:var(--panel-2); border:1px solid var(--line); border-radius:10px; padding:11px; color:var(--text); font-family:'Cairo'; font-size:13px; outline:none; resize:vertical;}
+  .survey-notes:focus{border-color:var(--teal-dim);}
+  .pv-status{margin-top:10px; font-family:'IBM Plex Mono'; font-size:12px; color:var(--teal); min-height:14px;}
+  .star-row{display:flex; gap:6px; justify-content:center; margin:4px 0 10px;}
+  .star-row span{font-size:30px; color:#2A3A50; cursor:pointer; transition:color 0.15s, transform 0.15s;}
+  .star-row span:hover, .star-row span.lit{color:#F5C542; transform:scale(1.1);}
+  .testimonials{display:grid; grid-template-columns:repeat(auto-fit, minmax(170px,1fr)); gap:12px; margin-top:6px;}
+  .testimonial{background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px; font-size:12.5px; color:var(--muted); line-height:1.8;}
+  .testimonial b{display:block; margin-top:8px; color:var(--text); font-family:'Tajawal'; font-size:12px;}
+
+  /* ===== Departments — main section, stacked list ===== */
+  .board-section{max-width:760px; margin:20px auto 80px; padding:0 24px;}
+  .board-header{margin-bottom:18px;}
+  .board-title{font-family:'Tajawal'; font-weight:900; font-size:20px;}
+  .board-title span{color:var(--teal);}
+  .board-hint{font-size:11.5px; color:var(--muted); font-family:'IBM Plex Mono'; margin-top:4px;}
+  .dept-list{display:flex; flex-direction:column; gap:10px; margin-top:18px;}
+  .dept-row{
+    display:flex; align-items:center; gap:14px; background:var(--panel); border:1px solid var(--line);
+    border-radius:14px; padding:14px 18px; transition:border-color 0.25s;
+  }
+  .dept-row.highlight{border-color:var(--teal); box-shadow:0 0 0 1px var(--teal);}
+  .dept-row .icon{font-size:20px; width:26px; text-align:center;}
+  .dept-row .name{font-family:'Tajawal'; font-weight:700; font-size:14.5px; flex:1;}
+  .dept-row .queue{font-family:'IBM Plex Mono'; font-size:11.5px; color:var(--muted); white-space:nowrap;}
+  .dept-row .queue b{color:var(--teal);}
+  .dept-row .load-bar{width:70px; height:3px; background:var(--line); border-radius:2px; overflow:hidden; flex-shrink:0;}
+  .dept-row .load-bar i{display:block; height:100%; background:var(--teal); border-radius:2px;}
+  .dept-row .load-bar.busy i{background:var(--amber);}
+  .dept-row .load-bar.full i{background:var(--red);}
+
+  /* ===== Complaints modal ===== */
+  .modal-overlay{display:none; position:fixed; inset:0; background:rgba(4,6,10,0.72); backdrop-filter:blur(4px); z-index:900; align-items:center; justify-content:center; padding:20px;}
+  .modal-overlay.active{display:flex;}
+  .modal-box{position:relative; width:100%; max-width:440px; background:var(--panel); border:1px solid var(--teal-dim); border-radius:18px; padding:26px; animation:reveal 0.35s ease;}
+  .modal-close{position:absolute; top:14px; left:16px; color:var(--muted); font-size:16px; cursor:pointer; line-height:1;}
+  .modal-close:hover{color:var(--text);}
+  .complaint-textarea{width:100%; min-height:100px; background:var(--panel-2); border:1px solid var(--line); border-radius:10px; padding:12px; color:var(--text); font-family:'Cairo'; font-size:13.5px; outline:none; resize:vertical; margin:12px 0 16px;}
+  .complaint-textarea:focus{border-color:var(--teal-dim);}
+  .complaint-link{display:block; text-align:center; margin-top:16px; background:none; border:none; color:var(--muted); font-family:'Cairo'; font-size:12.5px; text-decoration:underline; cursor:pointer;}
+  .complaint-link:hover{color:var(--teal);}
+
+  /* ===== Closing ===== */
+  .ecg-line{width:220px; height:36px; margin:18px auto 10px; display:block;}
+  .ecg-path{stroke:var(--teal); stroke-width:2; fill:none; filter:drop-shadow(0 0 4px rgba(77,232,212,0.6)); stroke-dasharray:420; stroke-dashoffset:420; animation:ecgDraw 2.6s ease-in-out infinite;}
+  @keyframes ecgDraw{0%{stroke-dashoffset:420;} 60%{stroke-dashoffset:0;} 100%{stroke-dashoffset:-420;}}
+  .closing-credit{font-family:'IBM Plex Mono'; font-size:11px; letter-spacing:3px; color:var(--muted); margin-top:2px;}
+  .closing{text-align:center; padding:50px 24px 10px;}
+  .closing-line{font-family:'Tajawal'; font-weight:900; font-size:clamp(22px,4vw,32px); letter-spacing:1px; color:var(--text);}
+  .closing-line span{color:var(--teal);}
+  .closing-tagline{font-family:'IBM Plex Mono'; font-size:12px; letter-spacing:5px; color:var(--teal); margin-top:10px; text-transform:uppercase;}
+
+  footer{text-align:center; padding:30px 24px 50px; color:var(--muted); font-size:11.5px; font-family:'IBM Plex Mono'; letter-spacing:0.5px; border-top:1px solid var(--line);}
+  footer b{color:var(--teal);}
+
+  @media (max-width:520px){
+    .input-wrap{flex-direction:column; align-items:stretch;}
+    .send-btn{width:100%;}
+    header{padding:14px 18px;}
+    .step-node .lbl{font-size:9px;}
+  }
+</style>
+</head>
+<body>
+
+<div class="splash" id="splash" onclick="skipSplash()">
+  <div class="splash-name">SCORPION CORE <span>AI</span></div>
+  <div class="splash-credit mono">SAMEH ALMUTARAM</div>
+  <div class="splash-status mono" id="splashStatus">تهيئة الأنظمة الطبية...</div>
+  <div class="splash-bar"><i id="splashProgress"></i></div>
+  <div class="splash-skip mono">اضغط في أي مكان للتخطي</div>
+</div>
+
+<div class="accessibility-bar">
+  <button id="seniorModeBtn" class="senior-toggle" onclick="toggleSeniorMode()">🔊 وضع كبار السن — تكبير الخط وقراءة صوتية</button>
+</div>
+
+<button id="helpFab" class="help-fab" onclick="requestStaffHelp()">🆘<span>محتاج مساعدة؟</span></button>
+
+<div class="ai-assistant" id="aiAssistant">
+  <div class="ai-avatar">🤖</div>
+  <div class="ai-bubble">
+    <div class="ai-bubble-label mono">المساعد الذكي</div>
+    <div class="ai-bubble-text" id="aiBubbleText"></div>
+  </div>
+</div>
+
+<header>
+  <div>
+    <div class="brand-name">Scorpion Core <span>AI</span></div>
+    <div class="brand-sub">SAMEH ALMUTARAM</div>
+  </div>
+  <div class="status-pill"><span class="dot"></span> النظام متصل — 10 عيادات مربوطة</div>
+</header>
+
+<section class="kiosk">
+  <div class="eyebrow">نقطة الاستقبال الذكية</div>
+  <h1 class="display">اتكلم عادي، وأنا أوجهك للقسم الصح</h1>
+  <p class="lede">أول خطوة أدخل بياناتك، وبعد التحقق منها هتقدر تتكلم أو تكتب أعراضك مباشرة.</p>
+
+  <div id="identityStep">
+    <div class="name-field">
+      <label class="mono">اسم المريض</label>
+      <input id="patientName" type="text" placeholder="اكتب اسمك هنا">
+    </div>
+
+    <div class="name-field">
+      <label class="mono">رقم الهوية</label>
+      <input id="patientNationalId" type="text" inputmode="numeric" placeholder="رقم البطاقة / الهوية">
+    </div>
+
+    <div class="id-photo-field">
+      <label class="mono">صورة إثبات الهوية</label>
+      <input id="idPhotoInput" type="file" accept="image/*" capture="user" style="display:none;" onchange="handleIdPhoto(event)">
+      <button class="id-photo-btn" id="idPhotoBtn" onclick="document.getElementById('idPhotoInput').click()">📷 التقاط صورة</button>
+      <div class="id-photo-preview" id="idPhotoPreview" style="display:none;">
+        <img id="idPhotoImg" alt="صورة المراجع">
+        <span class="id-photo-check">✓ تم التقاط الصورة</span>
+      </div>
+    </div>
+
+    <button class="send-btn" id="verifyIdentityBtn" onclick="verifyIdentityAndProceed()">تحقق ودخول</button>
+    <div class="identity-msg mono" id="identityMsg"></div>
+  </div>
+
+  <div id="symptomStep" style="display:none;">
+    <div class="voice-stage">
+      <div class="mic-ring">
+        <div class="ring-set" id="ringSet">
+          <div class="ring"></div><div class="ring"></div><div class="ring"></div>
+        </div>
+        <button class="mic-btn" id="micBtn" onclick="toggleListening()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#4DE8D4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/>
+            <path d="M19 10v1a7 7 0 0 1-14 0v-1"/>
+            <line x1="12" y1="18" x2="12" y2="22"/>
+            <line x1="9" y1="22" x2="15" y2="22"/>
+          </svg>
+        </button>
+      </div>
+      <div class="waveform" id="waveform"></div>
+      <div class="voice-status mono" id="voiceStatus">اضغط وتكلم — قوللي إيه اللي بيحصل معاك</div>
+      <div class="voice-transcript" id="voiceTranscript"></div>
+      <button class="text-fallback-link" onclick="toggleTextMode()" id="textToggleBtn">أو اكتب حالتك بدل التسجيل الصوتي</button>
+    </div>
+
+    <div class="input-wrap" id="textInputWrap" style="display:none;">
+      <input id="patientInput" type="text" placeholder="مثال: عندي ألم شديد في الصدر وعرقان بردان..." />
+      <button class="send-btn" id="sendBtn" onclick="runTriage()">ابدأ الفرز</button>
+    </div>
+
+    <div class="quick-chips">
+      <div class="chip" onclick="fillAndRun('حاسس بخفقان في قلبي وضيق نفس بسيط')">القلب والأوعية الدموية</div>
+      <div class="chip" onclick="fillAndRun('حامل في الشهر التالت وحاسة بمغص خفيف وعايزة أتطمن')">نساء وولادة</div>
+      <div class="chip" onclick="fillAndRun('عندي وجع شديد في ضرسي من يومين')">أسنان</div>
+      <div class="chip" onclick="fillAndRun('واقع من على السلم وضهري مش قادر أتحرك وفي كسر واضح')">عظام</div>
+      <div class="chip" onclick="fillAndRun('ابني عنده سخونية عالية ومش بياكل')">أطفال</div>
+    </div>
+  </div>
+
+  <button class="demo-btn" id="demoModeBtn" onclick="runFullDemo()">▶ تشغيل عرض تلقائي بطيء لكل مراحل المنصة</button>
+</section>
+
+<div class="scan-zone">
+  <div class="thinking" id="thinking"><span class="cursor"></span>SCORPION CORE بيحلل الأعراض...</div>
+  <div class="scan-line" id="scanLine"></div>
+</div>
+
+<section class="result" id="resultSection">
+  <div class="result-card" id="resultCard">
+    <div class="result-top">
+      <div>
+        <div class="result-label">القسم الموصى به</div>
+        <div class="dept-name" id="deptName">—</div>
+        <div class="patient-tag" id="patientTag"></div>
+      </div>
+      <div id="urgentBadgeWrap"></div>
+      <div class="ticket">
+        <div class="ticket-num" id="ticketNum">#000</div>
+        <div class="ticket-label">رقم الدور</div>
+      </div>
+    </div>
+    <div class="reasoning" id="reasoning"></div>
+    <div class="meta-row">
+      <div class="meta-item"><span class="k">الانتظار المتوقع</span><span class="v" id="waitTime">—</span></div>
+      <div class="meta-item"><span class="k">عدد المنتظرين حاليًا</span><span class="v" id="queueCount">—</span></div>
+      <div class="meta-item"><span class="k">مستوى الأولوية</span><span class="v" id="priorityLevel">—</span></div>
+    </div>
+    <div class="cta-row">
+      <button class="go-btn" id="goBtn" onclick="startFlow()">التالي: اختيار الفرع</button>
+      <button class="retry-btn" onclick="resetKiosk()">إعادة وصف الحالة</button>
+    </div>
+  </div>
+</section>
+
+<section class="branch" id="branchSection">
+  <div class="station-card">
+    <div class="station-tag">اختيار الفرع</div>
+    <div style="margin-bottom:14px; color:var(--muted); font-size:13px;">اختار الفرع اللي هتزوره من فروع سكوربيون العشرة</div>
+    <select id="branchSelect" class="branch-select"></select>
+    <button class="pay-btn" style="margin-top:16px;" onclick="confirmBranch()">تأكيد الفرع</button>
+  </div>
+</section>
+
+<section class="welcome" id="welcomeSection">
+  <div class="station-card">
+    <div class="station-tag">أهلاً بيك</div>
+    <div class="welcome-msg" id="welcomeMsg"></div>
+    <div class="firstvisit-row">
+      <div class="mono" style="font-size:11.5px; color:var(--muted); margin-bottom:10px;">هل دي أول زيارة ليك معانا؟</div>
+      <div style="display:flex; gap:10px; justify-content:center;">
+        <button class="print-btn yes" onclick="setFirstVisit(true)">آه، أول مرة</button>
+        <button class="print-btn" onclick="setFirstVisit(false)">لا، زرت قبل كده</button>
+      </div>
+    </div>
+    <div class="discount-msg" id="discountMsg" style="display:none;"></div>
+    <button class="next-btn" id="welcomeContinueBtn" style="display:none; margin-top:18px; width:100%;" onclick="startVerification()">متابعة</button>
+  </div>
+</section>
+
+<section class="verify" id="verifySection">
+  <div class="station-card" id="verifyCard"></div>
+</section>
+
+<section class="payment" id="paymentSection">
+  <div class="payment-card">
+    <div class="payment-tag">خطوة السداد</div>
+    <div class="payment-summary">
+      <div>المريض: <b id="paymentPatientName">—</b></div>
+      <div>الخدمة: <b id="paymentDeptName">—</b></div>
+      <div>التأمين: <b id="paymentInsurance">—</b></div>
+      <div>المرجع: <b id="paymentRef">—</b></div>
+    </div>
+    <div class="pay-methods">
+      <button class="method-tab active" id="tabQR" onclick="setPayMethod('qr')">QR</button>
+      <button class="method-tab" id="tabCard" onclick="setPayMethod('card')">سحب على الشبكة</button>
+      <button class="method-tab" id="tabCash" onclick="setPayMethod('cash')">كاش</button>
+    </div>
+    <div id="qrMethodView">
+      <div class="qr-wrap"><canvas id="qrCanvas" width="180" height="180"></canvas></div>
+    </div>
+    <div id="cardMethodView" style="display:none;">
+      <div class="card-swipe-visual">💳</div>
+      <div class="mono" style="font-size:11px; color:var(--muted); margin-bottom:6px;">مرّر أو ادخل الكارت على جهاز الشبكة (ميزة / فيزا / ماستركارد)</div>
+    </div>
+    <div id="cashMethodView" style="display:none;">
+      <div class="card-swipe-visual">💵</div>
+      <div class="mono" style="font-size:11.5px; color:var(--amber); margin-bottom:6px; line-height:1.9;">يرجى وضع النقود في جهاز "سمارت ناين" الموجود عند الكاشير</div>
+    </div>
+    <div class="payment-fee" id="paymentFee">—</div>
+    <div class="payment-hint mono" id="paymentHint">افتح تطبيق الدفع وامسح الكود، أو ادفع كاش عند شباك الكاشير</div>
+    <button class="pay-btn" id="payBtn" onclick="confirmPayment()">تأكيد السداد</button>
+    <div class="payment-status" id="paymentStatus"></div>
+  </div>
+</section>
+
+<section class="instructions" id="instructionsSection">
+  <div class="instructions-card">
+    <div class="instructions-tag" id="instructionsTag">✅ تم السداد — تعليمات التوجه</div>
+    <div class="instructions-body" id="instructionsBody"></div>
+    <div class="print-prompt" id="printPrompt">
+      <div class="print-question mono">هل تريد طباعة التعليمات؟</div>
+      <div class="print-actions">
+        <button class="print-btn yes" onclick="printChoice(true)">نعم</button>
+        <button class="print-btn" onclick="printChoice(false)">لا</button>
+      </div>
+      <div class="print-status" id="printStatus"></div>
+    </div>
+    <button class="next-btn" id="startJourneyBtn" onclick="confirmRoute()">ابدأ الرحلة الآن</button>
+  </div>
+</section>
+
+<section class="journey" id="journeySection">
+  <div class="journey-header">
+    <div class="board-title">رحلة المريض <span id="journeyPatientName">—</span></div>
+    <div class="board-hint mono">من كتابة الأعراض لحد صرف العلاج</div>
+  </div>
+  <div class="steps-track" id="stepsTrack"></div>
+  <div class="station-card" id="stationCard"></div>
+  <div class="journey-actions">
+    <button class="next-btn" id="journeyNextBtn" onclick="advanceJourney()">التالي</button>
+  </div>
+  <button class="complaint-link" onclick="openComplaint()">واجهت مشكلة أثناء رحلة العلاج؟ قدّم شكوى</button>
+</section>
+
+<div class="modal-overlay" id="complaintOverlay" onclick="closeComplaintOnOverlay(event)">
+  <div class="modal-box" onclick="event.stopPropagation()">
+    <span class="modal-close" onclick="closeComplaint()">✕</span>
+
+    <div id="complaintFormView">
+      <div class="station-tag">تقديم شكوى</div>
+      <div style="font-size:13px; color:var(--muted); margin-bottom:4px;">قوللنا واجهتك مشكلة إيه أثناء رحلة العلاج، وفريق الدعم هيتواصل معاك بأسرع وقت.</div>
+      <textarea class="complaint-textarea" id="complaintText" placeholder="اكتب المشكلة هنا..."></textarea>
+      <button class="pay-btn" onclick="submitComplaint()">إرسال الشكوى</button>
+    </div>
+
+    <div id="complaintWaitView" style="display:none;">
+      <div class="station-tag">تم استلام شكواك</div>
+      <div class="station-search"><span class="spin"></span> جاري المراجعة من فريق الدعم...</div>
+      <div class="mono" style="font-size:11px; color:var(--muted); margin-top:12px; line-height:1.8;">يرجى الانتظار، سيتم الرد على شكواك خلال 5 دقائق فقط.</div>
+    </div>
+
+    <div id="complaintDoneView" style="display:none;">
+      <div class="station-found"><span class="check">✓</span> تم الرد على شكواك</div>
+      <div class="station-note" id="complaintResponseText"></div>
+      <button class="pay-btn" style="margin-top:16px;" onclick="closeComplaint()">تمام، شكرًا</button>
+    </div>
+  </div>
+</div>
+
+<section class="postvisit" id="postVisitSection">
+  <div class="postvisit-msg">شكرًا لثقتك في <b style="color:var(--teal);">Scorpion Core AI</b> — رحلتك انتهت بالسلامة 💚</div>
+
+  <div class="pv-box" style="text-align:right;">
+    <div class="pv-title" style="text-align:center;">📝 استبيان الرضا — واحصل على خصم <b>25%</b> في زيارتك القادمة</div>
+
+    <div class="survey-q">
+      <div class="survey-q-label">1. قيّم سهولة استخدام النظام</div>
+      <div class="star-row small" id="surveyStars1">
+        <span onclick="rateSurveyStars(1,1)">★</span><span onclick="rateSurveyStars(1,2)">★</span><span onclick="rateSurveyStars(1,3)">★</span><span onclick="rateSurveyStars(1,4)">★</span><span onclick="rateSurveyStars(1,5)">★</span>
+      </div>
+    </div>
+
+    <div class="survey-q">
+      <div class="survey-q-label">2. هل الموظفين كانوا متعاونين؟</div>
+      <div class="survey-yn">
+        <button class="yn-btn" id="surveyQ2Yes" onclick="setSurveyYN(2,true)">👍 نعم</button>
+        <button class="yn-btn" id="surveyQ2No" onclick="setSurveyYN(2,false)">👎 لا</button>
+      </div>
+    </div>
+
+    <div class="survey-q">
+      <div class="survey-q-label">3. هل حصلت على علاجك في وقت مناسب؟</div>
+      <div class="survey-yn">
+        <button class="yn-btn" id="surveyQ3Yes" onclick="setSurveyYN(3,true)">👍 نعم</button>
+        <button class="yn-btn" id="surveyQ3No" onclick="setSurveyYN(3,false)">👎 لا</button>
+      </div>
+    </div>
+
+    <div class="survey-q">
+      <div class="survey-q-label">4. أي ملاحظات إضافية؟ (اختياري)</div>
+      <textarea id="surveyNotes" class="survey-notes" placeholder="اكتب ملاحظاتك هنا..."></textarea>
+    </div>
+
+    <button class="survey-btn" id="surveyBtn" onclick="fillSurvey()" style="width:100%;">إرسال الاستبيان</button>
+    <div class="pv-status" id="surveyStatus"></div>
+  </div>
+
+  <div class="pv-box">
+    <div class="pv-title">قيّمنا على <b>خرائط جوجل</b> ⭐</div>
+    <div class="star-row" id="starRow">
+      <span onclick="rateStars(1)">★</span><span onclick="rateStars(2)">★</span><span onclick="rateStars(3)">★</span><span onclick="rateStars(4)">★</span><span onclick="rateStars(5)">★</span>
+    </div>
+    <div class="pv-status" id="ratingStatus">دوس على عدد النجوم اللي تحسه مناسب</div>
+  </div>
+
+  <div class="pv-box" style="text-align:right;">
+    <div class="pv-title" style="text-align:center;">آراء مرضى زاروا سكوربيون كور</div>
+    <div class="testimonials">
+      <div class="testimonial">"الدكتور واضح والخدمة سريعة، خلصت في وقت قياسي من غير ما أستنى كتير."<b>— كريم، القاهرة</b></div>
+      <div class="testimonial">"حبيت إن كل حاجة واضحة من الاستقبال للصيدلية من غير ما أتوه في المستشفى."<b>— منى، الجيزة</b></div>
+      <div class="testimonial">"فريق متعاون، والانتظار كان أقل بكتير من اللي كنت متوقعه."<b>— عمر، الإسكندرية</b></div>
+    </div>
+  </div>
+</section>
+
+<section class="board-section">
+  <div class="board-header">
+    <div class="board-title">الأقسام</div>
+    <div class="board-hint mono">جميع الأقسام مربوطة بالمنصة — تحديث لحظي لكل قسم</div>
+  </div>
+  <div class="dept-list" id="deptGrid"></div>
+</section>
+
+<div class="closing">
+  <div class="closing-line">SCORPION <span>CORE AI</span></div>
+  <div class="closing-tagline">The Future of the Medical Field</div>
+  <svg class="ecg-line" viewBox="0 0 240 40" preserveAspectRatio="none">
+    <polyline class="ecg-path" points="0,20 40,20 55,20 65,5 75,35 85,10 95,20 140,20 155,20 165,5 175,35 185,10 195,20 240,20"/>
+  </svg>
+  <div class="closing-credit">SAMEH AL-MUHTARAM</div>
+</div>
+
+<footer>
+  <b>SCORPION CORE AI</b> · منصة فرز تجريبية بغرض العرض فقط — القرار الطبي النهائي دايمًا بيد الفريق الطبي البشري
+</footer>
+
+<script>
+const departments = [
+  { id:'cardio',   name:'القلب والأوعية الدموية',  icon:'🫀', keywords:['ألم في الصدر','خفقان','ضغط الدم','دقات قلب','كوليسترول','ضيق نفس عند المجهود'], base:5 },
+  { id:'internal', name:'الطب العام',              icon:'🩺', keywords:['سخونية','حرارة','مغص','إسهال','إمساك','دوخة','إرهاق','تعب عام','سكر','ضغط','غثيان','قيء'], base:9 },
+  { id:'obgyn',    name:'النساء والولادة',          icon:'🤰', keywords:['حامل','حمل','الدورة','الرحم','ولادة','تأخر الدورة'], base:3 },
+  { id:'ent',      name:'الأنف والأذن والحنجرة',    icon:'👂', keywords:['زكام','التهاب الحلق','ودني','السمع','احتقان الأنف','بحة الصوت'], base:4 },
+  { id:'dental',   name:'الأسنان',                  icon:'🦷', keywords:['ضرس','وجع الأسنان','سنة','لثة'], base:7 },
+  { id:'ortho',    name:'العظام',                   icon:'🦴', keywords:['كسر','كدمة','وجع الضهر','ألم في الضهر','ألم الظهر','مفاصل','خلع','إصابة رياضية','وقعت','واقع'], base:4 },
+  { id:'physio',   name:'العلاج الطبيعي',           icon:'🏃', keywords:['علاج طبيعي','تأهيل','جلسات علاج طبيعي','شد عضلي','تيبس المفاصل','بعد العملية','ضعف عضلي'], base:4 },
+  { id:'peds',     name:'الأطفال',                  icon:'🧸', keywords:['ابني','بنتي','طفلي','طفل','رضيع','ابنتي'], base:6 },
+  { id:'radiology',name:'الأشعة المقطعية والعادية', icon:'🩻', keywords:['أشعة','أشعة مقطعية','تصوير','فحص شامل'], base:5 },
+  { id:'labs',     name:'المختبر',                  icon:'🧪', keywords:['تحليل','تحليل دم','فحص دوري','عينة'], base:8 }
+];
+
+const urgentKeywords = ['نزيف شديد','حادث','مش قادر اتنفس','مش قادرة اتنفس','ضيق شديد في التنفس','غيبوبة','فقدان الوعي','كسر مفتوح','تسمم','اختناق','حروق شديدة','طعن','ألم صدر شديد وعرقان'];
+
+const deptDetails = {
+  cardio:   { fee:300, floor:'الدور الأول',     roomBase:'عيادة القلب والأوعية الدموية', rooms:1 },
+  internal: { fee:150, floor:'الدور الأول',     roomBase:'عيادة الطب العام',              rooms:5 },
+  obgyn:    { fee:200, floor:'الدور الثاني',    roomBase:'عيادة النساء والولادة',         rooms:2 },
+  ent:      { fee:150, floor:'الدور الثاني',    roomBase:'عيادة الأنف والأذن والحنجرة',   rooms:1 },
+  dental:   { fee:250, floor:'الدور الأرضي',    roomBase:'عيادة الأسنان',                 rooms:6 },
+  ortho:    { fee:250, floor:'الدور الثاني',    roomBase:'عيادة العظام',                  rooms:1 },
+  physio:   { fee:200, floor:'الدور تحت الأرضي', roomBase:'عيادة العلاج الطبيعي',         rooms:1 },
+  peds:     { fee:150, floor:'الدور الأرضي',    roomBase:'عيادة الأطفال',                 rooms:6 },
+  radiology:{ fee:220, floor:'الدور الأرضي',    roomBase:'وحدة الأشعة المقطعية والعادية', rooms:1 },
+  labs:     { fee:180, floor:'الدور الأرضي',    roomBase:'المختبر',                       rooms:1 }
+};
+
+function roomLabel(details, roomNumber){
+  return details.rooms > 1 ? (details.roomBase + ' ' + roomNumber) : details.roomBase;
+}
+
+const diagnosisNotes = {
+  cardio:'فحص أولي للقلب، بانتظار تخطيط القلب الكهربائي.',
+  internal:'الأعراض العامة تحت التقييم، جارٍ استكمال الفحوصات.',
+  obgyn:'فحص أولي، متابعة مع استشاري النساء والولادة.',
+  ent:'فحص الأنف والأذن والحنجرة جارٍ حاليًا.',
+  dental:'تقييم أولي لحالة الأسنان مع طبيب الأسنان.',
+  ortho:'إصابة عظمية تحت الفحص، بانتظار نتيجة الأشعة.',
+  physio:'بدء برنامج التأهيل بعد تقييم الحالة الحركية.',
+  peds:'تقييم الحالة جارٍ، متابعة درجة الحرارة والأعراض.',
+  radiology:'جارٍ إجراء الأشعة المطلوبة (مقطعية أو عادية حسب الحالة).',
+  labs:'جارٍ سحب العينة وإجراء التحاليل المطلوبة.'
+};
+const doctorNames = ['د. أحمد رمزي','د. مروة سامي','د. كريم عبد الله','د. ياسمين فتحي','د. عمر الشريف','د. هبة نبيل'];
+
+const medicationLists = {
+  cardio:   ['علاج لتنظيم ضغط الدم حسب تقييم الطبيب', 'مسكن للألم عند الحاجة', 'متابعة القلب بعد أسبوع'],
+  internal: ['خافض حرارة/مسكن عام حسب الحالة', 'محلول معالجة الجفاف إن لزم', 'مكمل غذائي حسب تقييم الطبيب'],
+  obgyn:    ['مكمل فيتامينات حسب توصية الطبيب', 'متابعة دورية مجدولة'],
+  ent:      ['علاج للاحتقان حسب الحالة', 'غرغرة موضعية للحلق'],
+  dental:   ['مسكن لألم الأسنان', 'غسول فم مطهر'],
+  ortho:    ['مسكن ومضاد التهاب حسب تقييم الطبيب', 'ضماد ودعم للمنطقة المصابة'],
+  physio:   ['برنامج تمارين تأهيلية', 'كمادات حسب إرشاد المعالج'],
+  peds:     ['خافض حرارة للأطفال حسب الوزن (بإشراف الطبيب)', 'محلول إماهة فموي إن لزم'],
+  radiology:['متابعة النتيجة مع الطبيب المعالج'],
+  labs:     ['متابعة نتيجة التحليل مع الطبيب المعالج']
+};
+
+let ticketCounter = 214;
+const arabicTurnDigits = ['١','٢','٣','٤']; // ١ ٢ ٣ ٤
+function fmtTicket(n){ return arabicTurnDigits[(n - 1) % 4]; }
+
+const branches = ['فرع المعادي','فرع مدينة نصر','فرع الشيخ زايد','فرع التجمع الخامس','فرع الزمالك','فرع فيصل','فرع الإسكندرية - سموحة','فرع المنصورة','فرع طنطا','فرع أسيوط'];
+let awaitingConfirmDept = null;
+let recognition = null;
+let listening = false;
+let waveformInterval = null;
+
+/* ---------- Accessibility: senior mode + voice narration + call for help ---------- */
+let seniorMode = false;
+
+function toggleSeniorMode(){
+  seniorMode = !seniorMode;
+  document.body.classList.toggle('senior-mode', seniorMode);
+  const btn = document.getElementById('seniorModeBtn');
+  btn.classList.toggle('active', seniorMode);
+  btn.textContent = seniorMode
+    ? '🔊 وضع كبار السن مفعّل — دوس تاني للإلغاء'
+    : '🔊 وضع كبار السن — تكبير الخط وقراءة صوتية';
+  if(seniorMode){
+    speak('تم تفعيل وضع كبار السن. الخط بقى أكبر، وهقرالك التعليمات بصوت عالي في كل خطوة. اكتب اسمك ورقم هويتك، وبعدين دوس على الزرار الأخضر تحت.');
+  } else if('speechSynthesis' in window){
+    window.speechSynthesis.cancel();
+    document.getElementById('aiAssistant').classList.remove('active');
+  }
+}
+
+function speak(text){
+  if(!seniorMode) return;
+  const assistant = document.getElementById('aiAssistant');
+  document.getElementById('aiBubbleText').textContent = text;
+  assistant.classList.add('active');
+  clearTimeout(window._aiBubbleTimer);
+  window._aiBubbleTimer = setTimeout(() => { assistant.classList.remove('active'); }, 9000);
+
+  if(!('speechSynthesis' in window)) return;
+  window.speechSynthesis.cancel();
+  const utter = new SpeechSynthesisUtterance(text);
+  utter.lang = 'ar-SA';
+  utter.rate = 0.88;
+  window.speechSynthesis.speak(utter);
+}
+
+function requestStaffHelp(){
+  const fab = document.getElementById('helpFab');
+  fab.disabled = true;
+  fab.querySelector('span').textContent = 'جاري إبلاغ الموظف...';
+  speak('تم إبلاغ موظف الاستقبال، وهيجي يساعدك حالًا. من فضلك استنى مكانك.');
+  setTimeout(() => {
+    fab.querySelector('span').textContent = '✅ الموظف في الطريق إليك';
+    setTimeout(() => {
+      fab.disabled = false;
+      fab.querySelector('span').textContent = 'محتاج مساعدة؟';
+    }, 4500);
+  }, 1300);
+}
+
+let currentPatient = null;
+let capturedIdPhoto = null;
+
+function handleIdPhoto(event){
+  const file = event.target.files && event.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e){
+    capturedIdPhoto = e.target.result;
+    document.getElementById('idPhotoImg').src = capturedIdPhoto;
+    document.getElementById('idPhotoPreview').style.display = 'flex';
+    document.getElementById('idPhotoBtn').textContent = '📷 إعادة التقاط الصورة';
+  };
+  reader.readAsDataURL(file);
+}
+
+function verifyIdentityAndProceed(){
+  const name = document.getElementById('patientName').value.trim();
+  const nid = document.getElementById('patientNationalId').value.trim();
+  const btn = document.getElementById('verifyIdentityBtn');
+  const msg = document.getElementById('identityMsg');
+
+  if(!name || !nid){
+    msg.className = 'identity-msg';
+    msg.textContent = 'من فضلك اكتب الاسم ورقم الهوية الأول.';
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = 'جاري التحقق من البيانات...';
+  msg.className = 'identity-msg';
+  msg.textContent = '';
+
+  setTimeout(() => {
+    btn.textContent = '✓ تم التحقق من البيانات';
+    msg.className = 'identity-msg ok';
+    msg.textContent = 'تم التحقق من ' + name + ' بنجاح.';
+    document.getElementById('symptomStep').style.display = 'block';
+    document.getElementById('symptomStep').scrollIntoView({behavior:'smooth', block:'start'});
+    speak('تمام، تم التحقق من بياناتك. دلوقتي دوس على دائرة الميكروفون وقول اللي بيحصل معاك، أو اكتبه لو تحب.');
+  }, 1300);
+}
+let journeyStep = 0;
+const journeyStages = [
+  {key:'reception', label:'الاستقبال', icon:'📝'},
+  {key:'vitals',    label:'العلامات الحيوية', icon:'🌡️'},
+  {key:'clinic',    label:'العيادة',    icon:'🏥'},
+  {key:'doctor',    label:'عند الدكتور', icon:'🩺'},
+  {key:'labtests',  label:'المعمل',      icon:'🧪'},
+  {key:'radiology', label:'الأشعة',      icon:'🩻'},
+  {key:'dressing',  label:'الضماد',      icon:'🩹'},
+  {key:'pharmacy',  label:'الصيدلية',   icon:'💊'}
+];
+
+/* ---------- Splash boot sequence ---------- */
+function runSplash(){
+  const steps = [
+    {p:25, t:'تهيئة الأنظمة الطبية...'},
+    {p:55, t:'الاتصال بقاعدة بيانات الأقسام...'},
+    {p:80, t:'ربط 10 عيادات بالمنصة...'},
+    {p:100, t:'جاهز'}
+  ];
+  const bar = document.getElementById('splashProgress');
+  const status = document.getElementById('splashStatus');
+  let i = 0;
+  const tick = () => {
+    if(i >= steps.length){ setTimeout(skipSplash, 350); return; }
+    bar.style.width = steps[i].p + '%';
+    status.textContent = steps[i].t;
+    i++;
+    setTimeout(tick, 550);
+  };
+  tick();
+}
+function skipSplash(){ document.getElementById('splash').classList.add('hidden'); }
+
+/* ---------- Departments board (stacked list) ---------- */
+function renderBoard(highlightId){
+  const list = document.getElementById('deptGrid');
+  list.innerHTML = '';
+  departments.forEach(d => {
+    let barClass = '';
+    if(d.base >= 8) barClass = 'full';
+    else if(d.base >= 5) barClass = 'busy';
+    const pct = Math.min(100, Math.round((d.base/12)*100));
+    const row = document.createElement('div');
+    row.className = 'dept-row' + (d.id === highlightId ? ' highlight' : '');
+    row.innerHTML = `
+      <span class="icon">${d.icon}</span>
+      <span class="name">${d.name}</span>
+      <span class="load-bar ${barClass}"><i style="width:${pct}%"></i></span>
+      <span class="queue">منتظرين: <b>${d.base}</b></span>
+    `;
+    list.appendChild(row);
+  });
+}
+
+/* ---------- Text fallback toggle ---------- */
+function toggleTextMode(){
+  const wrap = document.getElementById('textInputWrap');
+  const isHidden = wrap.style.display === 'none';
+  wrap.style.display = isHidden ? 'flex' : 'none';
+  document.getElementById('textToggleBtn').textContent = isHidden ? 'إخفاء الكتابة والرجوع للصوت' : 'أو اكتب حالتك بدل التسجيل الصوتي';
+  if(isHidden) document.getElementById('patientInput').focus();
+}
+
+function fillAndRun(text){
+  document.getElementById('textInputWrap').style.display = 'flex';
+  document.getElementById('patientInput').value = text;
+  runTriage();
+}
+
+/* ---------- Voice recognition ---------- */
+function setupRecognition(){
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!SR){
+    document.getElementById('voiceStatus').textContent = 'المتصفح ده مش بيدعم الإدخال الصوتي — استخدم الكتابة تحت';
+    document.getElementById('micBtn').disabled = true;
+    document.getElementById('textInputWrap').style.display = 'flex';
+    return null;
+  }
+  const r = new SR();
+  r.lang = 'ar-EG';
+  r.continuous = false;
+  r.interimResults = true;
+
+  r.onstart = () => {
+    listening = true;
+    document.getElementById('micBtn').classList.add('listening');
+    document.getElementById('voiceStatus').textContent = 'بسمعك... اتكلم';
+    document.getElementById('voiceTranscript').textContent = '';
+    startWaveform();
+  };
+  r.onresult = (e) => {
+    let interim = '', final = '';
+    for(let i = e.resultIndex; i < e.results.length; i++){
+      if(e.results[i].isFinal) final += e.results[i][0].transcript;
+      else interim += e.results[i][0].transcript;
+    }
+    document.getElementById('voiceTranscript').textContent = final || interim;
+    if(final){
+      document.getElementById('textInputWrap').style.display = 'flex';
+      document.getElementById('patientInput').value = final.trim();
+    }
+  };
+  r.onerror = () => {
+    document.getElementById('voiceStatus').textContent = 'حصل خطأ في التسجيل الصوتي — جرب تاني أو اكتب حالتك';
+    document.getElementById('textInputWrap').style.display = 'flex';
+    stopWaveform();
+  };
+  r.onend = () => {
+    listening = false;
+    document.getElementById('micBtn').classList.remove('listening');
+    stopWaveform();
+    const val = document.getElementById('patientInput').value.trim();
+    if(val){
+      document.getElementById('voiceStatus').textContent = 'تم — جاري التحليل';
+      runTriage();
+    } else {
+      document.getElementById('voiceStatus').textContent = 'اضغط وتكلم — قوللي إيه اللي بيحصل معاك';
+    }
+  };
+  return r;
+}
+
+function toggleListening(){
+  if(!recognition) recognition = setupRecognition();
+  if(!recognition) return;
+  if(listening){ recognition.stop(); }
+  else { try { recognition.start(); } catch(err){ /* already started */ } }
+}
+
+function startWaveform(){
+  const wf = document.getElementById('waveform');
+  wf.innerHTML = '';
+  for(let i = 0; i < 26; i++){ const b = document.createElement('span'); wf.appendChild(b); }
+  wf.classList.add('active');
+  waveformInterval = setInterval(() => {
+    wf.querySelectorAll('span').forEach(b => { b.style.height = (5 + Math.random() * 32) + 'px'; });
+  }, 110);
+}
+function stopWaveform(){
+  clearInterval(waveformInterval);
+  document.getElementById('waveform').classList.remove('active');
+  document.getElementById('waveform').innerHTML = '';
+}
+
+/* ---------- Triage engine ---------- */
+function classify(text){
+  const norm = text.trim();
+  const isUrgent = urgentKeywords.some(k => norm.includes(k));
+  if(isUrgent){
+    return { dept: departments.find(d=>d.id==='internal'), matched:true, isUrgent:true };
+  }
+  let scores = departments.map(d => {
+    let score = 0;
+    d.keywords.forEach(k => { if(norm.includes(k)) score += 1; });
+    return {dept:d, score};
+  });
+  scores.sort((a,b) => b.score - a.score);
+  if(scores[0].score === 0){
+    return { dept: departments.find(d=>d.id==='internal'), matched:false };
+  }
+  return { dept: scores[0].dept, matched:true, isUrgent:false };
+}
+
+function runTriage(){
+  const input = document.getElementById('patientInput');
+  const text = input.value.trim();
+  if(!text){ document.getElementById('textInputWrap').style.display = 'flex'; input.focus(); return; }
+
+  document.getElementById('journeySection').classList.remove('active');
+  document.getElementById('postVisitSection').classList.remove('active');
+  document.getElementById('branchSection').classList.remove('active');
+  document.getElementById('welcomeSection').classList.remove('active');
+  document.getElementById('verifySection').classList.remove('active');
+  document.getElementById('paymentSection').classList.remove('active');
+  document.getElementById('instructionsSection').classList.remove('active');
+  document.getElementById('resultSection').classList.remove('active');
+  document.getElementById('sendBtn').disabled = true;
+
+  const thinking = document.getElementById('thinking');
+  const scanLine = document.getElementById('scanLine');
+  thinking.classList.add('active');
+  scanLine.classList.add('active');
+
+  setTimeout(() => {
+    thinking.classList.remove('active');
+    scanLine.classList.remove('active');
+    showResult(text);
+    document.getElementById('sendBtn').disabled = false;
+  }, 1300);
+}
+
+function showResult(text){
+  const result = classify(text);
+  const dept = result.dept;
+  const card = document.getElementById('resultCard');
+  const badgeWrap = document.getElementById('urgentBadgeWrap');
+  const goBtn = document.getElementById('goBtn');
+  const name = (document.getElementById('patientName').value.trim()) || 'مريض تجريبي';
+  const nationalId = document.getElementById('patientNationalId').value.trim() || '—';
+
+  ticketCounter += 1;
+
+  currentPatient = { name, nationalId, idPhoto: capturedIdPhoto, symptoms:text, dept, ticket:ticketCounter, isUrgent: !!result.isUrgent };
+
+  document.getElementById('deptName').textContent = dept.icon + '  ' + dept.name;
+  document.getElementById('patientTag').innerHTML = 'المريض: <b>' + name + '</b>';
+  document.getElementById('ticketNum').textContent = '#' + fmtTicket(ticketCounter);
+
+  let reasoningText = '';
+  if(result.isUrgent){
+    reasoningText = `<b>تصنيف عاجل:</b> الوصف اللي وصلنا فيه مؤشرات لحالة تستدعي تدخل فوري، فتم توجيه ${name} مباشرة وبأولوية قصوى لعيادة ${dept.name} بدون انتظار في الدور العادي.`;
+  } else if(result.matched){
+    reasoningText = `النظام لاحظ في كلام ${name} عناصر مرتبطة بـ<b>${dept.name}</b>، وبناءً عليه ده القسم الأنسب لتقييم الحالة بدايةً. لو الطبيب شاف إحالة لقسم تاني، هيتم التوجيه أوتوماتيك.`;
+  } else {
+    reasoningText = `الوصف مش محدد كفاية لتحديد قسم متخصص بدقة، فتم توجيه ${name} مبدئيًا لـ<b>${dept.name}</b> عشان يتم الفحص الأولي والتحويل للقسم الصح لو محتاج.`;
+  }
+  document.getElementById('reasoning').innerHTML = reasoningText;
+
+  if(result.isUrgent){
+    card.classList.add('urgent');
+    goBtn.classList.add('urgent');
+    badgeWrap.innerHTML = '<span class="urgent-badge">⚡ أولوية قصوى</span>';
+    document.getElementById('waitTime').textContent = 'فوري';
+    document.getElementById('queueCount').textContent = '٠ — دخول مباشر';
+    document.getElementById('priorityLevel').textContent = 'حرجة';
+  } else {
+    card.classList.remove('urgent');
+    goBtn.classList.remove('urgent');
+    badgeWrap.innerHTML = '';
+    const waitMins = 8 + dept.base * 4;
+    document.getElementById('waitTime').textContent = '~' + waitMins + ' دقيقة';
+    document.getElementById('queueCount').textContent = dept.base + ' مريض';
+    document.getElementById('priorityLevel').textContent = dept.base >= 8 ? 'مرتفعة' : 'عادية';
+  }
+
+  goBtn.textContent = 'التالي: التحقق من الهوية';
+  awaitingConfirmDept = dept;
+
+  document.getElementById('resultSection').classList.add('active');
+  renderBoard(dept.id);
+  document.getElementById('resultSection').scrollIntoView({behavior:'smooth', block:'center'});
+  speak('تم توجيهك لقسم ' + dept.name + '. دوس على الزرار الأخضر تحت عشان تكمل.');
+}
+
+/* ---------- QR code (canvas, seeded so it's stable per ticket) ---------- */
+function hashStr(str){ let h = 0; for(let i=0;i<str.length;i++){ h = (h*31 + str.charCodeAt(i)) >>> 0; } return h; }
+function seededRandom(seed){ let s = seed || 1; return function(){ s = (s*1103515245 + 12345) >>> 0; return s/4294967295; }; }
+function isFinderArea(x,y,size){
+  return (x<8&&y<8) || (x>=size-8&&y<8) || (x<8&&y>=size-8);
+}
+function drawFinder(ctx, ox, oy, cell){
+  ctx.fillStyle='#0A0E14'; ctx.fillRect(ox,oy,7*cell,7*cell);
+  ctx.fillStyle='#fff';    ctx.fillRect(ox+cell,oy+cell,5*cell,5*cell);
+  ctx.fillStyle='#0A0E14'; ctx.fillRect(ox+2*cell,oy+2*cell,3*cell,3*cell);
+}
+function drawQR(canvas, text){
+  const size = 21;
+  const cell = canvas.width / size;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#fff'; ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle = '#0A0E14';
+  const rand = seededRandom(hashStr(text));
+  for(let y=0;y<size;y++){
+    for(let x=0;x<size;x++){
+      if(isFinderArea(x,y,size)) continue;
+      if(rand() > 0.52){ ctx.fillRect(x*cell, y*cell, cell, cell); }
+    }
+  }
+  drawFinder(ctx, 0, 0, cell);
+  drawFinder(ctx, (size-7)*cell, 0, cell);
+  drawFinder(ctx, 0, (size-7)*cell, cell);
+}
+
+/* ---------- Branch selection + welcome / reassurance ---------- */
+function hideAllFlowSections(){
+  ['branchSection','welcomeSection','verifySection','paymentSection','instructionsSection','journeySection'].forEach(id => {
+    const el = document.getElementById(id);
+    if(el) el.classList.remove('active');
+  });
+}
+
+function startFlow(){
+  if(!currentPatient) return;
+  hideAllFlowSections();
+  const sel = document.getElementById('branchSelect');
+  sel.innerHTML = branches.map(b => `<option value="${b}">${b}</option>`).join('');
+  document.getElementById('branchSection').classList.add('active');
+  document.getElementById('branchSection').scrollIntoView({behavior:'smooth', block:'center'});
+}
+
+function confirmBranch(){
+  const p = currentPatient;
+  p.branch = document.getElementById('branchSelect').value;
+  document.getElementById('branchSection').classList.remove('active');
+  renderWelcome();
+  document.getElementById('welcomeSection').classList.add('active');
+  document.getElementById('welcomeSection').scrollIntoView({behavior:'smooth', block:'center'});
+}
+
+function renderWelcome(){
+  const p = currentPatient;
+  document.getElementById('welcomeMsg').innerHTML = `
+    أهلاً بيك يا <b>${p.name}</b> في <b>${p.branch}</b> 💚<br>
+    إنت دلوقتي في أيدٍ أمينة — فريقنا الطبي متابع حالتك أول بأول، وبياناتك ورحلتك محفوظة وآمنة معانا من أول خطوة لحد ما تخرج بالسلامة. اطمّن، إحنا معاك.
+  `;
+  document.getElementById('discountMsg').style.display = 'none';
+  document.getElementById('welcomeContinueBtn').style.display = 'none';
+  document.querySelectorAll('.firstvisit-row .print-btn').forEach(b => b.disabled = false);
+}
+
+function setFirstVisit(isFirst){
+  currentPatient.firstVisit = isFirst;
+  document.querySelectorAll('.firstvisit-row .print-btn').forEach(b => b.disabled = true);
+  const discountEl = document.getElementById('discountMsg');
+  if(isFirst){
+    discountEl.style.display = 'block';
+    discountEl.innerHTML = '🎉 مبروك! أول زيارة ليك معانا — خصم <b>20%</b> من قيمة الزيارة هيتحسب تلقائيًا وقت السداد.';
+  } else {
+    discountEl.style.display = 'none';
+  }
+  document.getElementById('welcomeContinueBtn').style.display = 'block';
+}
+
+/* ---------- Identity + insurance verification ---------- */
+const insuranceCompanies = ['التأمين الصحي الشامل', 'مصر للتأمين', 'الأهلي للتأمين', 'ميدنت للتأمين الطبي', 'بدون تأمين — كاش'];
+
+function startVerification(){
+  if(!currentPatient) return;
+  hideAllFlowSections();
+  document.getElementById('verifySection').classList.add('active');
+  renderVerifyIdentity();
+  document.getElementById('verifySection').scrollIntoView({behavior:'smooth', block:'center'});
+}
+
+function renderVerifyIdentity(){
+  const p = currentPatient;
+  const card = document.getElementById('verifyCard');
+  card.innerHTML = `
+    <div class="station-tag">التحقق قبل السداد</div>
+    <div class="station-search"><span class="spin"></span> جاري التحقق من الهوية والصورة...</div>
+  `;
+  setTimeout(renderVerifyIdentityDone, 1300);
+}
+function renderVerifyIdentityDone(){
+  const p = currentPatient;
+  const card = document.getElementById('verifyCard');
+  const photoRow = p.idPhoto
+    ? `<div style="display:flex; align-items:center; gap:10px; justify-content:center; margin:10px 0;">
+         <img src="${p.idPhoto}" style="width:40px; height:40px; object-fit:cover; border-radius:8px; border:1px solid var(--teal-dim);">
+         <span class="mono" style="font-size:11px; color:var(--muted);">تم مطابقة الصورة مع البيانات</span>
+       </div>`
+    : `<div class="mono" style="font-size:11px; color:var(--amber); margin:8px 0;">⚠️ مفيش صورة إثبات هوية متسجلة</div>`;
+  card.innerHTML = `
+    <div class="station-tag">التحقق قبل السداد</div>
+    <div class="station-found"><span class="check">✓</span> تم التحقق من هوية ${p.name}</div>
+    <div class="patient-tag" style="margin:-4px 0 6px;">رقم الهوية: <b>${p.nationalId || '—'}</b></div>
+    ${photoRow}
+    <div class="station-search" style="margin-top:10px;"><span class="spin"></span> جاري التحقق من شركات التأمين...</div>
+  `;
+  setTimeout(renderVerifyInsuranceDone, 1100);
+}
+function renderVerifyInsuranceDone(){
+  const p = currentPatient;
+  const company = insuranceCompanies[Math.floor(Math.random() * insuranceCompanies.length)];
+  p.insurance = company;
+  const card = document.getElementById('verifyCard');
+  card.innerHTML = `
+    <div class="station-tag">التحقق قبل السداد</div>
+    <div class="station-found"><span class="check">✓</span> تم التحقق من هوية ${p.name}</div>
+    <div class="station-found"><span class="check">✓</span> تأمينك الصحي: ${company}</div>
+    <div class="station-note">جاري تجهيز خطوة السداد...</div>
+  `;
+  setTimeout(() => {
+    document.getElementById('verifySection').classList.remove('active');
+    proceedToPayment();
+  }, 900);
+}
+
+/* ---------- Fee calculation: insured patients pay a flat 5 EGP, cash pay full price; first visit gets 20% off the main consultation ---------- */
+function isInsured(){
+  return !!(currentPatient.insurance && currentPatient.insurance !== 'بدون تأمين — كاش');
+}
+function calcMainFee(details){
+  let fee = isInsured() ? 5 : details.fee;
+  if(currentPatient.firstVisit) fee = Math.round(fee * 0.8);
+  return fee;
+}
+function feeLabel(baseFee){
+  const fee = isInsured() ? 5 : baseFee;
+  return fee + ' جنيه' + (isInsured() ? ' (تغطية تأمين)' : '');
+}
+
+function paymentMethodBlock(prefix, canvasId){
+  return `
+    <div class="pay-methods">
+      <button class="method-tab active" id="${prefix}TabQR" onclick="setSubPayMethod('${prefix}','qr')">QR</button>
+      <button class="method-tab" id="${prefix}TabCard" onclick="setSubPayMethod('${prefix}','card')">سحب على الشبكة</button>
+      <button class="method-tab" id="${prefix}TabCash" onclick="setSubPayMethod('${prefix}','cash')">كاش</button>
+    </div>
+    <div id="${prefix}QRView">
+      <div class="qr-wrap" style="margin:12px auto;"><canvas id="${canvasId}" width="140" height="140"></canvas></div>
+    </div>
+    <div id="${prefix}CardView" style="display:none;">
+      <div class="card-swipe-visual" style="font-size:42px; margin:16px 0 6px;">💳</div>
+      <div class="mono" style="font-size:10.5px; color:var(--muted);">مرّر الكارت أو استخدم الموبايل على جهاز الشبكة</div>
+    </div>
+    <div id="${prefix}CashView" style="display:none;">
+      <div class="card-swipe-visual" style="font-size:42px; margin:16px 0 6px;">💵</div>
+      <div class="mono" style="font-size:10.5px; color:var(--amber); line-height:1.8;">يرجى وضع النقود في جهاز "سمارت ناين" عند الكاشير</div>
+    </div>
+  `;
+}
+function setSubPayMethod(prefix, method){
+  document.getElementById(prefix + 'TabQR').classList.toggle('active', method === 'qr');
+  document.getElementById(prefix + 'TabCard').classList.toggle('active', method === 'card');
+  document.getElementById(prefix + 'TabCash').classList.toggle('active', method === 'cash');
+  document.getElementById(prefix + 'QRView').style.display = method === 'qr' ? 'block' : 'none';
+  document.getElementById(prefix + 'CardView').style.display = method === 'card' ? 'block' : 'none';
+  document.getElementById(prefix + 'CashView').style.display = method === 'cash' ? 'block' : 'none';
+}
+
+function setPayMethod(method){
+  document.getElementById('tabQR').classList.toggle('active', method === 'qr');
+  document.getElementById('tabCard').classList.toggle('active', method === 'card');
+  document.getElementById('tabCash').classList.toggle('active', method === 'cash');
+  document.getElementById('qrMethodView').style.display = method === 'qr' ? 'block' : 'none';
+  document.getElementById('cardMethodView').style.display = method === 'card' ? 'block' : 'none';
+  document.getElementById('cashMethodView').style.display = method === 'cash' ? 'block' : 'none';
+  const hints = {
+    qr: 'افتح تطبيق الدفع وامسح الكود، أو ادفع كاش عند شباك الكاشير',
+    card: 'مرّر الكارت أو استخدم الدفع اللاتلامسي على جهاز الشبكة عند الكاشير',
+    cash: 'حط المبلغ في جهاز سمارت ناين، وهيتأكد السداد تلقائيًا بعد عد النقود'
+  };
+  document.getElementById('paymentHint').textContent = hints[method];
+}
+
+/* ---------- Payment step ---------- */
+function proceedToPayment(){
+  if(!currentPatient) return;
+  const details = deptDetails[currentPatient.dept.id] || {fee:0, floor:'—', roomBase:'—', rooms:1};
+  currentPatient.details = details;
+  if(!currentPatient.roomNumber){
+    currentPatient.roomNumber = Math.floor(Math.random() * details.rooms) + 1;
+  }
+
+  if(currentPatient.isUrgent || details.fee === 0){
+    // Urgent cases, and services with no consultation fee, skip straight to instructions
+    showInstructions(true);
+    return;
+  }
+  renderPayment(details);
+  document.getElementById('paymentSection').classList.add('active');
+  document.getElementById('instructionsSection').classList.remove('active');
+  document.getElementById('journeySection').classList.remove('active');
+  document.getElementById('paymentSection').scrollIntoView({behavior:'smooth', block:'center'});
+}
+
+function renderPayment(details){
+  const p = currentPatient;
+  const ref = 'SCAI-' + p.ticket + '-' + p.dept.id.toUpperCase();
+  const fee = calcMainFee(details);
+  p.finalFee = fee;
+  let tags = [];
+  if(isInsured()) tags.push('تغطية تأمين');
+  if(p.firstVisit) tags.push('خصم 20% أول زيارة');
+  document.getElementById('paymentPatientName').textContent = p.name;
+  document.getElementById('paymentDeptName').textContent = p.dept.icon + ' ' + p.dept.name;
+  document.getElementById('paymentInsurance').textContent = p.insurance || '—';
+  document.getElementById('paymentRef').textContent = ref;
+  document.getElementById('paymentFee').textContent = fee + ' جنيه' + (tags.length ? ' (' + tags.join(' + ') + ')' : '');
+  document.getElementById('paymentStatus').className = 'payment-status';
+  document.getElementById('paymentStatus').innerHTML = '';
+  document.getElementById('payBtn').disabled = false;
+  document.getElementById('payBtn').textContent = 'تأكيد السداد';
+  setPayMethod('qr');
+  drawQR(document.getElementById('qrCanvas'), ref);
+}
+
+function confirmPayment(){
+  const btn = document.getElementById('payBtn');
+  const status = document.getElementById('paymentStatus');
+  btn.disabled = true;
+  status.className = 'payment-status';
+  status.innerHTML = '<span class="spin"></span> جاري التحقق من الدفع...';
+  setTimeout(() => {
+    currentPatient.paid = true;
+    status.className = 'payment-status done';
+    status.innerHTML = '✅ تم السداد بنجاح';
+    btn.textContent = 'تم الدفع';
+    setTimeout(() => { showInstructions(false); }, 700);
+  }, 1100);
+}
+
+/* ---------- Instructions ---------- */
+function showInstructions(exempt){
+  const p = currentPatient;
+  const details = p.details || deptDetails[p.dept.id] || {fee:0, floor:'—', roomBase:'—', rooms:1};
+  if(!p.roomNumber){ p.roomNumber = Math.floor(Math.random() * details.rooms) + 1; }
+  const room = roomLabel(details, p.roomNumber);
+  const tag = document.getElementById('instructionsTag');
+  const body = document.getElementById('instructionsBody');
+
+  tag.textContent = exempt ? '✅ معفى من السداد المسبق — تعليمات التوجه' : '✅ تم السداد — تعليمات التوجه';
+
+  let noteLine = '';
+  if(exempt && p.isUrgent){
+    noteLine = `<div style="margin-bottom:14px; color:var(--muted);">حالتك مصنفة <b>عاجلة</b>، فتم إعفاؤك من خطوة السداد المسبق للدخول الفوري.</div>`;
+  } else if(exempt){
+    noteLine = `<div style="margin-bottom:14px; color:var(--muted);">الخدمة دي مالهاش رسوم مسبقة.</div>`;
+  }
+
+  body.innerHTML = `
+    ${noteLine}
+    <div class="row"><span>الفرع</span><span><b>${p.branch || '—'}</b></span></div>
+    <div class="row"><span>القسم</span><span><b>${p.dept.icon} ${p.dept.name}</b></span></div>
+    <div class="row"><span>المكان</span><span><b>${details.floor} — ${room}</b></span></div>
+    <div class="row"><span>رقم الدور</span><span><b>#${fmtTicket(p.ticket)}</b></span></div>
+    <div class="row"><span>المطلوب عند الوصول</span><span><b>قول اسمك ورقم الدور للممرضة</b></span></div>
+    <div style="margin-top:16px; color:var(--muted); font-size:13px; line-height:1.9;">
+      توجه إلى <b>${details.floor}</b>، <b>${room}</b>، وسلّم رقم دورك <b>#${fmtTicket(p.ticket)}</b> عند محطة العلامات الحيوية.
+      النظام هيلاقي اسمك <b>${p.name}</b> تلقائيًا في كل محطة بعد كده لحد الصيدلية.
+    </div>
+  `;
+
+  document.getElementById('paymentSection').classList.remove('active');
+  document.getElementById('instructionsSection').classList.add('active');
+  document.querySelectorAll('.print-btn').forEach(b => b.disabled = false);
+  document.getElementById('printStatus').textContent = '';
+  document.getElementById('instructionsSection').scrollIntoView({behavior:'smooth', block:'center'});
+  speak('توجه إلى ' + details.floor + '، ' + room + '. رقم دورك ' + fmtTicket(p.ticket) + '. قول اسمك ورقم دورك للممرضة أول ما توصل.');
+}
+
+function printChoice(yes){
+  document.querySelectorAll('.print-btn').forEach(b => b.disabled = true);
+  const status = document.getElementById('printStatus');
+  if(yes){
+    status.textContent = '🖨️ جاري الطباعة...';
+    setTimeout(() => { status.textContent = '✅ تم إرسال التعليمات للطابعة'; }, 1000);
+  } else {
+    status.textContent = 'تم التخطي — التعليمات هتفضل ظاهرة على الشاشة بس';
+  }
+}
+
+function confirmRoute(){
+  if(!awaitingConfirmDept || !currentPatient) return;
+  awaitingConfirmDept.base += 1;
+  renderBoard(awaitingConfirmDept.id);
+  document.getElementById('instructionsSection').classList.remove('active');
+  startJourney();
+}
+
+/* ---------- Patient journey (reception -> clinic -> vitals -> doctor -> pharmacy) ---------- */
+function startJourney(){
+  journeyStep = 0;
+  document.getElementById('journeyPatientName').textContent = currentPatient.name;
+  document.getElementById('journeySection').classList.add('active');
+  document.getElementById('journeyNextBtn').disabled = false;
+  document.getElementById('journeyNextBtn').textContent = 'التالي';
+  renderStepsTrack();
+  renderStation();
+  document.getElementById('journeySection').scrollIntoView({behavior:'smooth', block:'center'});
+}
+
+function renderStepsTrack(){
+  const track = document.getElementById('stepsTrack');
+  track.innerHTML = '';
+  journeyStages.forEach((s, idx) => {
+    const node = document.createElement('div');
+    node.className = 'step-node' + (idx < journeyStep ? ' done' : idx === journeyStep ? ' active' : '');
+    node.innerHTML = `<div class="dot">${idx < journeyStep ? '✓' : s.icon}</div><div class="lbl">${s.label}</div>`;
+    track.appendChild(node);
+    if(idx < journeyStages.length - 1){
+      const line = document.createElement('div');
+      line.className = 'step-line' + (idx < journeyStep ? ' done' : '');
+      track.appendChild(line);
+    }
+  });
+}
+
+function callNurse(statusId){
+  const id = statusId || 'nurseCallStatus';
+  const status = document.getElementById(id);
+  const btns = document.querySelectorAll('#nurseCallBtn, #nurseCallBtn2');
+  btns.forEach(b => { if(b) b.disabled = true; });
+  if(status){ status.className = 'payment-status'; status.innerHTML = '<span class="spin"></span> جاري استدعاء الممرضة...'; }
+  speak('تم استدعاء الممرضة، وهتوصلك حالًا.');
+  setTimeout(() => {
+    if(status){ status.className = 'payment-status done'; status.textContent = '✅ تم استدعاء الممرضة، هتوصل حالًا'; }
+    setTimeout(() => { btns.forEach(b => { if(b) b.disabled = false; }); }, 5000);
+  }, 1200);
+}
+
+function ackVitalsGuidance(){
+  if(!currentPatient) return;
+  currentPatient.vitalsGuidanceAck = true;
+  renderStation();
+}
+
+function startInsuranceApprovalCountdown(statusElId, seconds, onDone){
+  let remaining = seconds;
+  const tick = () => {
+    const el = document.getElementById(statusElId);
+    if(!el){ clearInterval(timer); return; }
+    if(remaining <= 0){
+      clearInterval(timer);
+      onDone();
+      return;
+    }
+    el.textContent = 'جاري المراجعة لدى شركة التأمين... متبقي حوالي ' + remaining + ' ثانية';
+    remaining--;
+  };
+  tick();
+  const timer = setInterval(tick, 1000);
+}
+
+function randRange(min, max, decimals){
+  const v = Math.random() * (max - min) + min;
+  return decimals ? v.toFixed(decimals) : Math.round(v);
+}
+
+function renderStation(){
+  const stage = journeyStages[journeyStep].key;
+  const card = document.getElementById('stationCard');
+  const p = currentPatient;
+
+  if(stage === 'reception'){
+    card.innerHTML = `
+      <div class="station-tag">شاشة الاستقبال</div>
+      <div class="station-found"><span class="check">✓</span> تم تسجيل ${p.name}</div>
+      <div class="station-note">الأعراض المكتوبة: <b>${p.symptoms}</b><br>النظام حلل الأعراض وحدد القسم المناسب تلقائيًا.</div>
+    `;
+  } else if(stage === 'clinic'){
+    card.innerHTML = `
+      <div class="station-tag">تحويل العيادة</div>
+      <div class="station-found"><span class="check">✓</span> تم تحويل ${p.name} إلى ${p.dept.icon} ${p.dept.name}</div>
+      <div class="station-note">${roomLabel(p.details || deptDetails[p.dept.id], p.roomNumber || 1)} — رقم الدور: <b>#${fmtTicket(p.ticket)}</b><br>الملف الطبي انفتح تلقائيًا في نظام العيادة، وجاهز لاستدعاء المريض.</div>
+    `;
+  } else if(stage === 'vitals'){
+    if(!p.vitalsFound){
+      card.innerHTML = `
+        <div class="station-tag">محطة العلامات الحيوية</div>
+        <div class="station-search"><span class="spin"></span> الممرضة بتدور على: ${p.name}...</div>
+      `;
+      setTimeout(() => { p.vitalsFound = true; renderStation(); }, 900);
+    } else if(!p.vitalsGuidanceAck){
+      card.innerHTML = `
+        <div class="station-tag">🤖 إرشادات المساعد الذكي لقياس العلامات الحيوية</div>
+        <div class="station-note" style="margin-bottom:10px;">عشان المساعد الذكي ياخد قياس مظبوط، يرجى اتباع الآتي:</div>
+        <div class="meds-box">
+          <div class="med-row"><span class="med-dot">•</span> اقعد أو قف بثبات من غير حركة</div>
+          <div class="med-row"><span class="med-dot">•</span> حط إصبعك بهدوء في جهاز قياس النبض والأكسجين</div>
+          <div class="med-row"><span class="med-dot">•</span> خد نفسك بشكل طبيعي، ومتحبسش نفسك</div>
+          <div class="med-row"><span class="med-dot">•</span> استنى لحد ما تسمع صافرة الجهاز يبقى القياس خلص</div>
+        </div>
+        <button class="pay-btn" style="max-width:260px; margin:10px auto 0; display:block;" onclick="ackVitalsGuidance()">تمام، جاهز أبدأ القياس</button>
+      `;
+      speak('عشان أقيسلك العلامات الحيوية صح، اقعد بثبات، وحط إصبعك في جهاز قياس النبض، وخد نفسك عادي لحد ما تسمع صافرة الجهاز. دوس على الزرار لما تكون جاهز.');
+    } else if(!p.vitals){
+      card.innerHTML = `
+        <div class="station-tag">محطة العلامات الحيوية</div>
+        <div class="station-search"><span class="spin"></span> جاري قياس العلامات الحيوية...</div>
+      `;
+      setTimeout(() => {
+        p.vitals = {
+          bp: randRange(110,128,0) + '/' + randRange(70,84,0),
+          temp: randRange(36.4,37.6,1),
+          pulse: randRange(66,94,0),
+          o2: randRange(96,99,0)
+        };
+        renderStation();
+      }, 1300);
+    } else {
+      card.innerHTML = `
+        <div class="station-tag">محطة العلامات الحيوية</div>
+        <div class="station-found"><span class="check">✓</span> تم إيجاد ${p.name}</div>
+        <div class="vitals-grid">
+          <div class="vital-box"><div class="v">${p.vitals.bp}</div><div class="k">ضغط الدم</div></div>
+          <div class="vital-box"><div class="v">${p.vitals.temp}°</div><div class="k">الحرارة</div></div>
+          <div class="vital-box"><div class="v">${p.vitals.pulse}</div><div class="k">النبض</div></div>
+          <div class="vital-box"><div class="v">${p.vitals.o2}%</div><div class="k">تشبع الأكسجين</div></div>
+        </div>
+        <div class="station-note">العلامات الحيوية اتسجلت في ملف ${p.name}، وهتظهر تلقائيًا عند الدكتور.</div>
+      `;
+    }
+  } else if(stage === 'doctor'){
+    if(!p.diagnosis){
+      card.innerHTML = `
+        <div class="station-tag">شاشة الدكتور</div>
+        <div class="station-search"><span class="spin"></span> الدكتور بيدور على: ${p.name}...</div>
+      `;
+      setTimeout(() => {
+        p.diagnosis = diagnosisNotes[p.dept.id] || 'الحالة تحت التقييم من الطبيب المختص.';
+        p.doctor = doctorNames[Math.floor(Math.random()*doctorNames.length)];
+        renderStation();
+      }, 900);
+    } else {
+      card.innerHTML = `
+        <div class="station-tag">شاشة الدكتور — ${p.dept.name}</div>
+        <div class="station-found"><span class="check">✓</span> ${p.doctor} فتح ملف ${p.name}</div>
+        <div class="vitals-grid">
+          <div class="vital-box"><div class="v">${p.vitals.bp}</div><div class="k">ضغط الدم</div></div>
+          <div class="vital-box"><div class="v">${p.vitals.temp}°</div><div class="k">الحرارة</div></div>
+          <div class="vital-box"><div class="v">${p.vitals.pulse}</div><div class="k">النبض</div></div>
+          <div class="vital-box"><div class="v">${p.vitals.o2}%</div><div class="k">تشبع الأكسجين</div></div>
+        </div>
+        <div class="station-note"><b>ملاحظة الطبيب:</b> ${p.diagnosis}<br>الروشتة جاري تجهيزها وتحويلها للصيدلية.</div>
+      `;
+    }
+  } else if(stage === 'labtests'){
+    if(!p.labsFound){
+      card.innerHTML = `
+        <div class="station-tag">معمل التحاليل</div>
+        <div class="station-search"><span class="spin"></span> المعمل بيدور على: ${p.name}...</div>
+      `;
+      setTimeout(() => { p.labsFound = true; renderStation(); }, 900);
+    } else if(!p.labsApproved){
+      card.innerHTML = `
+        <div class="station-tag">معمل التحاليل</div>
+        <div class="station-found"><span class="check">✓</span> تم إيجاد ${p.name} — عندك تحاليل مطلوبة</div>
+        <div class="station-note">تم رفع طلب موافقة شركة التأمين على خدمات المختبر.</div>
+        <div class="station-search" style="margin-top:10px;"><span class="spin"></span> <span id="labsApprovalStatus">جاري المراجعة لدى شركة التأمين...</span></div>
+      `;
+      if(!p.labsApprovalStarted){
+        p.labsApprovalStarted = true;
+        startInsuranceApprovalCountdown('labsApprovalStatus', 30, () => { p.labsApproved = true; renderStation(); });
+      }
+    } else if(!p.labsPaid){
+      card.innerHTML = `
+        <div class="station-tag">معمل التحاليل</div>
+        <div class="station-found"><span class="check">✓</span> تمت موافقة شركة التأمين — يرجى السداد</div>
+        <div class="station-note">فحوصات مخبرية حسب تقييم ${p.doctor}. لازم تسدد رسوم المعمل الأول.</div>
+        ${paymentMethodBlock('labs','qrLabs')}
+        <div class="payment-fee" style="font-size:19px;">${feeLabel(150)}</div>
+        <button class="pay-btn" style="max-width:220px; margin:10px auto 0; display:block;" id="payLabsBtn" onclick="paySubStation('labs')">تأكيد السداد</button>
+        <div class="payment-status" id="payLabsStatus"></div>
+      `;
+      drawQR(document.getElementById('qrLabs'), 'SCAI-' + p.ticket + '-LAB');
+    } else {
+      card.innerHTML = `
+        <div class="station-tag">معمل التحاليل</div>
+        <div class="station-found"><span class="check">✓</span> ${p.name} — تم السداد بنجاح</div>
+        <div class="station-note">تم تسجيل التحاليل وجاري سحب العينة. النتيجة هتتضاف للملف الطبي تلقائيًا.</div>
+      `;
+    }
+  } else if(stage === 'radiology'){
+    if(!p.radFound){
+      card.innerHTML = `
+        <div class="station-tag">الأشعة</div>
+        <div class="station-search"><span class="spin"></span> قسم الأشعة بيدور على: ${p.name}...</div>
+      `;
+      setTimeout(() => { p.radFound = true; renderStation(); }, 900);
+    } else if(!p.radApproved){
+      card.innerHTML = `
+        <div class="station-tag">الأشعة</div>
+        <div class="station-found"><span class="check">✓</span> تم تحويل ${p.name} لقسم الأشعة</div>
+        <div class="station-note">تم رفع طلب موافقة شركة التأمين على خدمات الأشعة.</div>
+        <div class="station-search" style="margin-top:10px;"><span class="spin"></span> <span id="radApprovalStatus">جاري المراجعة لدى شركة التأمين...</span></div>
+      `;
+      if(!p.radApprovalStarted){
+        p.radApprovalStarted = true;
+        startInsuranceApprovalCountdown('radApprovalStatus', 30, () => { p.radApproved = true; renderStation(); });
+      }
+    } else if(!p.radPaid){
+      card.innerHTML = `
+        <div class="station-tag">الأشعة</div>
+        <div class="station-found"><span class="check">✓</span> تمت موافقة شركة التأمين — يرجى السداد</div>
+        <div class="station-note">تصوير مطلوب حسب تقييم ${p.doctor}. لازم تسدد رسوم الأشعة الأول.</div>
+        ${paymentMethodBlock('rad','qrRad')}
+        <div class="payment-fee" style="font-size:19px;">${feeLabel(220)}</div>
+        <button class="pay-btn" style="max-width:220px; margin:10px auto 0; display:block;" id="payRadBtn" onclick="paySubStation('rad')">تأكيد السداد</button>
+        <div class="payment-status" id="payRadStatus"></div>
+      `;
+      drawQR(document.getElementById('qrRad'), 'SCAI-' + p.ticket + '-RAD');
+    } else {
+      card.innerHTML = `
+        <div class="station-tag">الأشعة</div>
+        <div class="station-found"><span class="check">✓</span> ${p.name} — تم السداد بنجاح</div>
+        <div class="station-note">تم تسجيل طلب الأشعة، وجاري تجهيزك للتصوير.</div>
+      `;
+    }
+  } else if(stage === 'dressing'){
+    if(!p.dressingFound){
+      card.innerHTML = `
+        <div class="station-tag">الضماد</div>
+        <div class="station-search"><span class="spin"></span> وحدة الضماد بتدور على: ${p.name}...</div>
+      `;
+      setTimeout(() => {
+        p.dressingFound = true;
+        p.medications = medicationLists[p.dept.id] || medicationLists.internal;
+        renderStation();
+      }, 900);
+    } else if(!p.dressingPaid){
+      const medsHtml = p.medications.map(m => `<div class="med-row"><span class="med-dot">•</span> ${m}</div>`).join('');
+      card.innerHTML = `
+        <div class="station-tag">الضماد</div>
+        <div class="station-found"><span class="check">✓</span> يرجى التوجه إلى الضماد</div>
+        <div class="station-note">دي الأدوية اللي هتاخدها حسب تقييم ${p.doctor}:</div>
+        <div class="meds-box">${medsHtml}</div>
+        <div class="station-note">لازم تسدد رسوم الضماد والعلاج الأول.</div>
+        ${paymentMethodBlock('dress','qrDress')}
+        <div class="payment-fee" style="font-size:19px;">${feeLabel(120)}</div>
+        <button class="pay-btn" style="max-width:220px; margin:10px auto 0; display:block;" id="payDressBtn" onclick="paySubStation('dress')">تأكيد السداد</button>
+        <div class="payment-status" id="payDressStatus"></div>
+        <button class="nurse-call-btn" id="nurseCallBtn" onclick="callNurse()">🔔 نادِ الممرضة</button>
+        <div class="payment-status" id="nurseCallStatus"></div>
+      `;
+      drawQR(document.getElementById('qrDress'), 'SCAI-' + p.ticket + '-DRESS');
+    } else {
+      card.innerHTML = `
+        <div class="station-tag">الضماد</div>
+        <div class="station-found"><span class="check">✓</span> ${p.name} — تم السداد بنجاح</div>
+        <div class="station-note">تم تجهيز العلاج، وجاري تحويل الروشتة للصيدلية.</div>
+        <button class="nurse-call-btn" id="nurseCallBtn2" onclick="callNurse('nurseCallStatus2')">🔔 نادِ الممرضة</button>
+        <div class="payment-status" id="nurseCallStatus2"></div>
+      `;
+    }
+  } else if(stage === 'pharmacy'){
+    if(!p.pharmacyDone){
+      card.innerHTML = `
+        <div class="station-tag">شاشة الصيدلية</div>
+        <div class="station-search"><span class="spin"></span> الصيدلية بتدور على: ${p.name}...</div>
+      `;
+      setTimeout(() => { p.pharmacyDone = true; renderStation(); }, 900);
+    } else if(!p.pharmacyApproved){
+      card.innerHTML = `
+        <div class="station-tag">شاشة الصيدلية</div>
+        <div class="station-found"><span class="check">✓</span> تم استلام روشتة ${p.name} من ${p.doctor}</div>
+        <div class="station-note">تم رفع طلب موافقة شركة التأمين على صرف العلاج.</div>
+        <div class="station-search" style="margin-top:10px;"><span class="spin"></span> <span id="pharmApprovalStatus">جاري المراجعة لدى شركة التأمين...</span></div>
+      `;
+      if(!p.pharmacyApprovalStarted){
+        p.pharmacyApprovalStarted = true;
+        startInsuranceApprovalCountdown('pharmApprovalStatus', 30, () => { p.pharmacyApproved = true; renderStation(); });
+      }
+    } else if(!p.pharmacyPaid){
+      card.innerHTML = `
+        <div class="station-tag">شاشة الصيدلية</div>
+        <div class="station-found"><span class="check">✓</span> تمت موافقة شركة التأمين — يرجى السداد</div>
+        <div class="station-note">الروشتة جاهزة للصرف بعد سداد قيمة العلاج.</div>
+        ${paymentMethodBlock('pharm','qrPharm')}
+        <div class="payment-fee" style="font-size:19px;">${feeLabel(90)}</div>
+        <button class="pay-btn" style="max-width:220px; margin:10px auto 0; display:block;" id="payPharmBtn" onclick="paySubStation('pharm')">تأكيد السداد</button>
+        <div class="payment-status" id="payPharmStatus"></div>
+      `;
+      drawQR(document.getElementById('qrPharm'), 'SCAI-' + p.ticket + '-PHARM');
+    } else {
+      card.innerHTML = `
+        <div class="station-tag">شاشة الصيدلية</div>
+        <div class="station-found"><span class="check">✓</span> تم استلام روشتة ${p.name} من ${p.doctor}</div>
+        <div class="station-note">✅ تم صرف العلاج بنجاح.<br>رحلة ${p.name} من الاستقبال لحد الصيدلية اكتملت بالكامل داخل نفس المنصة.</div>
+      `;
+      document.getElementById('journeyNextBtn').disabled = true;
+      document.getElementById('journeyNextBtn').textContent = 'الرحلة اكتملت ✓';
+      showPostVisit();
+    }
+  }
+}
+
+function paySubStation(which){
+  const p = currentPatient;
+  const map = {
+    labs:  {btn:'payLabsBtn',  status:'payLabsStatus',  flag:'labsPaid'},
+    rad:   {btn:'payRadBtn',   status:'payRadStatus',   flag:'radPaid'},
+    dress: {btn:'payDressBtn', status:'payDressStatus', flag:'dressingPaid'},
+    pharm: {btn:'payPharmBtn', status:'payPharmStatus', flag:'pharmacyPaid'}
+  };
+  const cfg = map[which];
+  if(!cfg) return;
+  const btn = document.getElementById(cfg.btn);
+  const status = document.getElementById(cfg.status);
+  if(btn) btn.disabled = true;
+  if(status){ status.className='payment-status'; status.innerHTML = '<span class="spin"></span> جاري التحقق من الدفع...'; }
+  setTimeout(() => {
+    p[cfg.flag] = true;
+    renderStation();
+  }, 1000);
+}
+
+function advanceJourney(){
+  const stage = journeyStages[journeyStep].key;
+  const p = currentPatient;
+  if(stage === 'vitals' && !p.vitals) return;
+  if(stage === 'doctor' && !p.diagnosis) return;
+  if(stage === 'labtests' && !p.labsPaid) return;
+  if(stage === 'radiology' && !p.radPaid) return;
+  if(stage === 'dressing' && !p.dressingPaid) return;
+  if(stage === 'pharmacy' && !p.pharmacyPaid) return;
+
+  if(journeyStep < journeyStages.length - 1){
+    journeyStep++;
+    renderStepsTrack();
+    renderStation();
+  }
+}
+
+function showPostVisit(){
+  document.getElementById('surveyBtn').disabled = false;
+  document.getElementById('surveyStatus').textContent = '';
+  document.querySelectorAll('#starRow span').forEach(s => s.classList.remove('lit'));
+  document.querySelectorAll('#surveyStars1 span').forEach(s => s.classList.remove('lit'));
+  document.querySelectorAll('.yn-btn').forEach(b => b.classList.remove('selected-yes','selected-no'));
+  document.getElementById('surveyNotes').value = '';
+  surveyAnswers = { usability: 0, q2: null, q3: null };
+  document.getElementById('ratingStatus').textContent = 'دوس على عدد النجوم اللي تحسه مناسب';
+  document.getElementById('postVisitSection').classList.add('active');
+  document.getElementById('postVisitSection').scrollIntoView({behavior:'smooth', block:'center'});
+}
+
+let surveyAnswers = { usability: 0, q2: null, q3: null };
+
+function rateSurveyStars(qNum, n){
+  surveyAnswers.usability = n;
+  const stars = document.querySelectorAll('#surveyStars1 span');
+  stars.forEach((s, i) => s.classList.toggle('lit', i < n));
+}
+
+function setSurveyYN(qNum, value){
+  surveyAnswers['q' + qNum] = value;
+  const yesBtn = document.getElementById('surveyQ' + qNum + 'Yes');
+  const noBtn = document.getElementById('surveyQ' + qNum + 'No');
+  yesBtn.classList.toggle('selected-yes', value === true);
+  noBtn.classList.toggle('selected-no', value === false);
+}
+
+function fillSurvey(){
+  const btn = document.getElementById('surveyBtn');
+  const status = document.getElementById('surveyStatus');
+  if(surveyAnswers.usability === 0 || surveyAnswers.q2 === null || surveyAnswers.q3 === null){
+    status.className = 'pv-status';
+    status.style.color = 'var(--amber)';
+    status.textContent = 'من فضلك جاوب على كل الأسئلة الأول.';
+    return;
+  }
+  btn.disabled = true;
+  status.style.color = '';
+  status.textContent = '✅ شكرًا! خصم 25% اتسجل لحسابك عشان زيارتك القادمة.';
+}
+
+function rateStars(n){
+  const stars = document.querySelectorAll('#starRow span');
+  stars.forEach((s, i) => s.classList.toggle('lit', i < n));
+  document.getElementById('ratingStatus').textContent = `شكرًا لتقييمك (${n} نجوم)! هنفتحلك خرائط جوجل عشان تكمل التقييم هناك...`;
+  setTimeout(() => {
+    window.open('https://www.google.com/maps/search/?api=1&query=Scorpion+Core+AI+Clinic', '_blank');
+  }, 700);
+}
+
+/* ---------- Complaints modal ---------- */
+function openComplaint(){
+  document.getElementById('complaintOverlay').classList.add('active');
+  document.getElementById('complaintFormView').style.display = 'block';
+  document.getElementById('complaintWaitView').style.display = 'none';
+  document.getElementById('complaintDoneView').style.display = 'none';
+  document.getElementById('complaintText').value = '';
+}
+function closeComplaint(){
+  document.getElementById('complaintOverlay').classList.remove('active');
+}
+function closeComplaintOnOverlay(e){
+  if(e.target.id === 'complaintOverlay') closeComplaint();
+}
+function submitComplaint(){
+  const txt = document.getElementById('complaintText').value.trim();
+  if(!txt) return;
+  document.getElementById('complaintFormView').style.display = 'none';
+  document.getElementById('complaintWaitView').style.display = 'block';
+  setTimeout(() => {
+    document.getElementById('complaintWaitView').style.display = 'none';
+    document.getElementById('complaintDoneView').style.display = 'block';
+    const deptName = currentPatient ? currentPatient.dept.name : 'العيادة المختصة';
+    document.getElementById('complaintResponseText').innerHTML =
+      `فريق الدعم استلم شكواك وراجعها مع <b>${deptName}</b>. حد من الفريق هيتواصل معاك حالًا لحل المشكلة ومتابعة باقي رحلتك.`;
+  }, 3200);
+}
+
+/* ---------- Full-suite slow auto-demo (for screen-recording a walkthrough) ---------- */
+function sleep(ms){ return new Promise(resolve => setTimeout(resolve, ms)); }
+
+async function runFullDemo(){
+  const demoBtn = document.getElementById('demoModeBtn');
+  if(demoBtn) demoBtn.disabled = true;
+
+  resetKiosk();
+  window.scrollTo({top:0, behavior:'smooth'});
+  await sleep(1200);
+
+  // 1) Patient name
+  document.getElementById('patientName').value = 'Sameh Al-Muhtaram';
+  document.getElementById('patientNationalId').value = '29001011234567';
+  await sleep(1800);
+  verifyIdentityAndProceed();
+  await sleep(1300 + 1800); // verification delay + reveal time
+
+  // 2) Symptoms -> AI triage
+  document.getElementById('textInputWrap').style.display = 'flex';
+  document.getElementById('patientInput').value = 'حاسس بخفقان في قلبي وضيق نفس بسيط';
+  await sleep(1600);
+  runTriage();
+  await sleep(1300 + 3200); // scan animation + time to read the result card
+
+  // 3) Branch selection
+  startFlow();
+  await sleep(2200);
+  const branchSel = document.getElementById('branchSelect');
+  if(branchSel.options.length > 2) branchSel.value = branchSel.options[2].value;
+  await sleep(1600);
+  confirmBranch();
+  await sleep(3200); // welcome / reassurance message
+
+  // 4) First-visit discount, then continue
+  setFirstVisit(true);
+  await sleep(3200);
+  startVerification();
+
+  // 5) Identity + insurance verification (internal chain ~3100ms) + reading time
+  await sleep(1100 + 2200 + 1100 + 2200 + 900 + 2000);
+
+  // 6) Payment (QR, then switch to card network, confirm)
+  if(document.getElementById('paymentSection').classList.contains('active')){
+    await sleep(1600);
+    setPayMethod('card');
+    await sleep(2400);
+    setPayMethod('qr');
+    await sleep(2200);
+    confirmPayment();
+    await sleep(1100 + 2200 + 700 + 2000);
+  } else {
+    await sleep(1600);
+  }
+
+  // 7) Instructions + print prompt
+  await sleep(1600);
+  printChoice(true);
+  await sleep(2400);
+
+  // 8) Enter the clinical journey
+  confirmRoute();
+  await sleep(2400); // reception
+
+  advanceJourney(); // -> vitals (auto search, then AI-assistant guidance)
+  await sleep(900 + 1800);
+  ackVitalsGuidance();
+  await sleep(1300 + 2200); // measuring + read time
+
+  advanceJourney(); // -> clinic
+  await sleep(2400);
+
+  advanceJourney(); // -> doctor (auto search)
+  await sleep(900 + 2400);
+
+  advanceJourney(); // -> lab tests (auto search, insurance approval, then payment gate)
+  await sleep(900 + 1500);
+  if(currentPatient){ currentPatient.labsApproved = true; renderStation(); } // demo skips the real ~30s wait
+  await sleep(1500);
+  setSubPayMethod('labs','card'); await sleep(1800);
+  setSubPayMethod('labs','qr');   await sleep(1600);
+  paySubStation('labs');
+  await sleep(1000 + 2200);
+
+  advanceJourney(); // -> radiology (auto search, insurance approval, then payment gate)
+  await sleep(900 + 1500);
+  if(currentPatient){ currentPatient.radApproved = true; renderStation(); }
+  await sleep(1500);
+  paySubStation('rad');
+  await sleep(1000 + 2200);
+
+  advanceJourney(); // -> dressing (auto search, shows medications, then payment gate)
+  await sleep(900 + 2200);
+  setSubPayMethod('dress','cash'); await sleep(1800);
+  setSubPayMethod('dress','qr');   await sleep(1500);
+  paySubStation('dress');
+  await sleep(1000 + 2200);
+
+  advanceJourney(); // -> pharmacy (auto search, insurance approval, then payment gate)
+  await sleep(900 + 1500);
+  if(currentPatient){ currentPatient.pharmacyApproved = true; renderStation(); }
+  await sleep(1500);
+  paySubStation('pharm');
+  await sleep(1000 + 2800); // paid -> auto-triggers the post-visit section
+
+  // 9) Complaint modal demo
+  openComplaint();
+  await sleep(1800);
+  document.getElementById('complaintText').value = 'استنيت وقت أطول من المتوقع عند محطة العلامات الحيوية';
+  await sleep(1800);
+  submitComplaint();
+  await sleep(3200 + 2800);
+  closeComplaint();
+  await sleep(1400);
+
+  // 10) Post-visit: answer the survey, then discount + Google rating
+  document.getElementById('postVisitSection').scrollIntoView({behavior:'smooth', block:'center'});
+  await sleep(1600);
+  rateSurveyStars(1, 5);
+  await sleep(900);
+  setSurveyYN(2, true);
+  await sleep(900);
+  setSurveyYN(3, true);
+  await sleep(900);
+  document.getElementById('surveyNotes').value = 'تجربة سلسة، شكرًا!';
+  await sleep(1200);
+  fillSurvey();
+  await sleep(2400);
+  rateStars(5);
+  await sleep(2600);
+
+  // 11) Scroll down to the closing banner
+  window.scrollTo({top: document.body.scrollHeight, behavior:'smooth'});
+  await sleep(2200);
+
+  if(demoBtn) demoBtn.disabled = false;
+}
+
+function resetKiosk(){
+  document.getElementById('resultSection').classList.remove('active');
+  document.getElementById('branchSection').classList.remove('active');
+  document.getElementById('welcomeSection').classList.remove('active');
+  document.getElementById('verifySection').classList.remove('active');
+  document.getElementById('paymentSection').classList.remove('active');
+  document.getElementById('instructionsSection').classList.remove('active');
+  document.getElementById('journeySection').classList.remove('active');
+  document.getElementById('postVisitSection').classList.remove('active');
+  document.getElementById('patientInput').value = '';
+  document.getElementById('voiceTranscript').textContent = '';
+  document.getElementById('voiceStatus').textContent = 'اضغط وتكلم — قوللي إيه اللي بيحصل معاك';
+}
+
+document.getElementById('patientInput').addEventListener('keydown', (e) => { if(e.key === 'Enter') runTriage(); });
+
+renderBoard(null);
+runSplash();
+</script>
+
+</body>
+</html>
